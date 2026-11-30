@@ -620,8 +620,9 @@ def test_workflow_seal_snapshot(stub_endpoint, snapshot):
 port of every loopback `base_url` (`localhost`, `127.0.0.0/8`, `[::1]`) set to
 `0`. Scheme, host spelling, path, URLs without a port and every non-loopback URL
 are unchanged, so those differences still change the stable fingerprint.
-Malformed URLs are left verbatim. `stable_fingerprint(workflow)` first checks
-that the workflow's sealed material still reproduces `workflow.fingerprint`,
+Malformed URLs, and URLs that `urlsplit` does not round-trip exactly
+(surrounding whitespace, embedded tabs or newlines, an empty `?` or `#`), are
+left verbatim. `stable_fingerprint(workflow)` first checks that the workflow's sealed material still reproduces `workflow.fingerprint`,
 then digests that same material with `stable_identity`. When no profile uses a
 loopback port the two fingerprints are equal.
 

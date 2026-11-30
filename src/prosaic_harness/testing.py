@@ -34,6 +34,11 @@ def _stable_url(url):
         host, port = parts.hostname, parts.port
     except ValueError:
         return url  # Malformed (for example a non-numeric port): leave it sealed verbatim.
+    # urlsplit strips surrounding whitespace, removes tabs and newlines anywhere
+    # and drops an empty "?" or "#". Normalise only URLs it round-trips exactly,
+    # so nothing but the port can differ between the sealed and stable forms.
+    if urlunsplit(parts) != url:
+        return url
     # Without userinfo the netloc is exactly "host:port"; keep the host spelling.
     if port is None or host is None or '@' in parts.netloc or not _is_loopback(host):
         return url

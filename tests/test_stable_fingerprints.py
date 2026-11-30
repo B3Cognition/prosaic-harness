@@ -101,6 +101,19 @@ def test_malformed_or_credentialed_urls_are_left_verbatim(url):
     assert stable_identity(cfg) == runtime_identity(cfg)
 
 
+@pytest.mark.parametrize('url', ['http://127.0.0.1:50123/v\t1', 'http://127.0.0.1:50123/v1\n',
+                                 ' http://127.0.0.1:50123/v1', 'http://local\rhost:50123/v1',
+                                 'http://127.0.0.1:50123/v1?', 'http://127.0.0.1:50123/v1#'])
+def test_urls_that_do_not_round_trip_keep_every_difference(url):
+    # Runtime accepts these, and urlsplit would silently drop the whitespace or
+    # empty query that makes them differ from the clean URL.
+    clean = build('http://127.0.0.1:50124/v1')
+    workflow = build(url)
+    assert stable_identity(endpoint_config(url))['profiles']['p0']['base_url'] == url
+    assert stable_fingerprint(workflow) == workflow.fingerprint != clean.fingerprint
+    assert stable_fingerprint(workflow) != stable_fingerprint(clean)
+
+
 def test_stable_identity_returns_fresh_data_without_touching_config():
     cfg = endpoint_config('http://localhost:50123/v1')
     before = runtime_identity(cfg)
