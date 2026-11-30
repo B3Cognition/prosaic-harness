@@ -350,8 +350,10 @@ class _AdmissionRecord:
     runtime_adapter: object = None
 
 
-def _identity_payload(workflow, policy, *, operation=None, adapter=None, identity=runtime_identity):
+def _identity_payload(workflow, policy, *, operation=None, adapter=None, identity=None):
     """Material sealed by native admission; ``identity`` exists only for test helpers."""
+    # Resolved at call time so a patched module-level runtime_identity still applies.
+    identity = runtime_identity if identity is None else identity
     # ALWAYS bound mutable execution objects before digest/asdict consumers.
     definition = snapshot_json(workflow.definition,
         # Original UTF-8 proposals may expand under the historic ASCII seal
@@ -425,7 +427,7 @@ class _NativeWorkflow(Workflow):
     def current_fingerprint(self):
         return digest(self._fingerprint_payload())
 
-    def _fingerprint_payload(self, identity=runtime_identity):
+    def _fingerprint_payload(self, identity=None):
         record = getattr(self, '_admission', None)
         if type(record) is not _AdmissionRecord:
             _fail('identity_mismatch')

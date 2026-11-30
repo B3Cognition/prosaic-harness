@@ -164,10 +164,20 @@ def test_production_sealing_defaults_to_the_real_identity():
     from prosaic_harness import factory as factory_module, workflow as workflow_module
     for function in (factory_module._identity_payload, factory_module._NativeWorkflow._fingerprint_payload,
                      workflow_module.Workflow._fingerprint_payload):
-        assert inspect.signature(function).parameters['identity'].default is runtime_identity
+        # Resolved at call time, not bound at import, so the default is None.
+        assert inspect.signature(function).parameters['identity'].default is None
     workflow = build('http://localhost:50123/v1')
     assert workflow.current_fingerprint() == workflow.fingerprint == digest(workflow._fingerprint_payload())
     assert workflow.fingerprint != build('http://localhost:50124/v1').fingerprint
+
+
+def test_patching_the_module_identity_still_changes_the_seal(monkeypatch):
+    # Same behaviour as before the testing helpers existed: the seal looks up
+    # runtime_identity at call time, so a patched module attribute applies.
+    from prosaic_harness import factory as factory_module
+    before = build('http://localhost:50123/v1').fingerprint
+    monkeypatch.setattr(factory_module, 'runtime_identity', lambda cfg: {'replaced': True})
+    assert build('http://localhost:50123/v1').fingerprint != before
 
 
 def test_engine_never_imports_or_references_the_testing_helpers():

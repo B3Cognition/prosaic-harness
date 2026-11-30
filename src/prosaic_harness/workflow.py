@@ -120,8 +120,10 @@ class Workflow:
     def current_fingerprint(self):
         return digest(self._fingerprint_payload())
 
-    def _fingerprint_payload(self, identity=runtime_identity):
+    def _fingerprint_payload(self, identity=None):
         """Material sealed as ``fingerprint``; ``identity`` exists only for test helpers."""
+        # Resolved at call time so a patched module-level runtime_identity still applies.
+        identity = runtime_identity if identity is None else identity
         from .context_packs.bindings import material as context_material
         from .tool_contracts import material as tool_contract_material
         from .parallel_tools import parallel_material
