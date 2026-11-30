@@ -298,7 +298,10 @@ class _DeclaredPaths:
             return
         keyword = tokens[t]
         if type(node) is bool:
-            raise _Opaque()  # Tokens cannot continue below a boolean schema.
+            # Tokens cannot continue below a boolean schema: this reading is a
+            # dead end (for example a `$ref` sibling that does not apply here).
+            # It adds no result; segments() stays opaque if no reading completes.
+            return
         matches = 0
         for candidate, scope in self._closure(node, resolver):
             if type(keyword) is not str or keyword not in candidate:
@@ -357,8 +360,9 @@ class _DeclaredPaths:
                      if type(child) is dict else scope)
             self._walk(child, scope, tokens, step, path, p + consumed,
                        named + ((p, label),) if label is not None else named, results, budget)
-        if not matches:
-            raise _Opaque()
+        # No candidate matched: a dead reading, not an ambiguity. Other readings
+        # (the `$ref` target or its sibling keywords) may still complete; when
+        # none does, or readings disagree, segments() falls back to opaque.
 
 
 def _issue(error, names=None):

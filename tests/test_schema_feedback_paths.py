@@ -75,6 +75,19 @@ def test_refs_and_defs_inside_the_admitted_schema_are_followed():
         '$.mixed.note: type validation failed']
 
 
+@pytest.mark.parametrize('sibling', [{'type': 'string'}, True, {'properties': {'x': {'type': 'string'}}}])
+def test_ref_with_a_sibling_declaring_the_same_key_is_named(sibling):
+    # The sibling `properties.a` cannot have raised the maxLength error, so it is a
+    # dead reading rather than an ambiguity; the `$ref` reading proves `a` declared.
+    schema = {'$defs': {'base': {'type': 'object', 'properties': {'a': {'maxLength': 3}},
+                                 'additionalProperties': {'maxLength': 3}}},
+              'type': 'object', 'properties': {'r': {'$ref': '#/$defs/base', 'properties': {'a': sibling}}}}
+    value = {'r': {'a': 'too long', HOSTILE: 'too long'}}
+    assert sorted(both(schema, value)) == ['$.r.*: maxLength validation failed',
+                                           '$.r.a: maxLength validation failed']
+    assert both(schema, {'r': {'a': 'ok'}}) == []
+
+
 def test_combinators_and_conditionals_keep_declared_names():
     schema = {'type': 'object', 'allOf': [{'properties': {'mode': {'enum': ['a', 'b']}}}],
               'if': {'properties': {'mode': {'const': 'a'}}},
