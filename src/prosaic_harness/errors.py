@@ -9,7 +9,8 @@ _FIELDS = frozenset({'definition', 'inline_agents', 'version', 'name', 'start', 
     'read_roots', 'require_reads', 'inputs', 'optional_inputs', 'next', 'max_attempts',
     'max_visits', 'max_calls', 'timeout_s', 'max_tokens', 'max_run_s', 'tools',
     'require_tools', 'initial_tool', 'validators', 'from', 'field', 'equals', 'pass', 'fail',
-    'question', 'choices', 'requires', 'outcome', 'frontmatter', 'body', 'model_tier'})
+    'question', 'choices', 'requires', 'outcome', 'frontmatter', 'body', 'model_tier',
+    'schema_feedback'})
 
 
 class _LogicalAlias(str):

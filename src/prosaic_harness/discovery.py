@@ -178,6 +178,7 @@ def proposal_schema(factory, *, maximum_bytes=262_144):
         'max_attempts': positive(policy.max_attempts), 'max_visits': positive(policy.max_visits),
         'tools': tools, 'require_tools': tools, 'validators': validators,
         'initial_tool': _enum(manifest['tools']),
+        'schema_feedback': {'enum': ['declared_paths', 'opaque']},
         'from': reference, 'field': _names({'type': 'string'}, minimum=1),
         'equals': {}, 'pass': reference, 'fail': reference,
         'question': {'type': 'string', 'minLength': 1},

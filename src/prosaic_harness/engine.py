@@ -164,6 +164,15 @@ class Harness:
     def _schema_profile(self, *, human=False):
         return self._admission.policy.schema_profile(human=human) if self._admission else None
 
+    def _schema_feedback(self, step):
+        # Omitted options keep the historic call (and opaque bytes) unchanged.
+        if step.get('kind') != 'agent' or 'schema_feedback' not in step:
+            return {}
+        from .graph_admission import SCHEMA_FEEDBACK
+        value = step['schema_feedback']
+        # Admission rejects other values; anything unexpected stays opaque.
+        return {'paths': SCHEMA_FEEDBACK.get(value, 'opaque') if type(value) is str else 'opaque'}
+
     def _output(self, text):
         if not self._admission:
             return output_json(text)
@@ -860,7 +869,8 @@ class Harness:
             try:
                 output = self._output(result['stdout'])
                 errors = evaluate_schema(self.workflow.schemas[state['current']], output,
-                                         profile=self._schema_profile())
+                                         profile=self._schema_profile(),
+                                         **self._schema_feedback(step))
                 if errors:
                     if has_packs(state):
                         from .context_packs.feedback import safe_feedback

@@ -6,6 +6,7 @@ Legacy evaluation retains Draft202012Validator's recursive/dialect semantics.
 """
 from collections.abc import Mapping
 from itertools import islice
+import re
 from urllib.parse import urljoin, urldefrag, unquote
 
 from jsonschema import Draft202012Validator
@@ -208,10 +209,164 @@ def admit_schema(schema, *, profile):
         _invalid_schema()
 
 
-def _issue(error):
+PATH_MODES = frozenset({'opaque', 'declared'})
+_DECLARED_KEY = re.compile(r'[A-Za-z0-9_-]{1,64}')
+# Keywords whose subschema applies to the same instance (no path element).
+_IN_PLACE = {'allOf': True, 'anyOf': True, 'oneOf': True, 'dependentSchemas': True,
+             'then': False, 'else': False, 'not': False, 'propertyNames': False}
+# Keywords whose subschema applies to one child, consuming one path element.
+# The flag records whether the schema path carries an argument after the keyword.
+_DESCENDING = {'properties': True, 'patternProperties': True, 'prefixItems': True,
+               'additionalProperties': False, 'items': False}
+_WALK_BUDGET = 4096
+
+
+class _Opaque(Exception):
+    """The walk could not prove a declared key; keep every segment opaque."""
+
+
+def _schema_dicts(schema):
+    """Identities of every mapping in the admitted document, without recursion."""
+    seen, jobs = set(), [schema]
+    while jobs:
+        value = jobs.pop()
+        if type(value) is dict:
+            if id(value) not in seen:
+                seen.add(id(value))
+                jobs.extend(value.values())
+        elif type(value) is list:
+            jobs.extend(value)
+    return seen
+
+
+class _DeclaredPaths:
+    """Map a jsonschema error back to `properties` keys declared by the author.
+
+    jsonschema omits `$ref` from schema paths, so each keyword is matched against
+    the current subschema and every in-document `$ref` target reachable from it.
+    Any ambiguity, unresolved reference or unknown descent keeps all segments
+    opaque; only keys proven to be declared in `properties` are ever named.
+    """
+
+    def __init__(self, schema, registry):
+        self.schema = schema
+        self.registry = registry
+        self._admitted = None
+
+    def _closure(self, node, resolver):
+        candidates, seen = [], set()
+        while True:
+            if type(node) is not dict or id(node) in seen:
+                raise _Opaque()
+            seen.add(id(node))
+            if '$schema' in node and node['$schema'] not in _DIALECTS or '$dynamicRef' in node:
+                raise _Opaque()
+            candidates.append((node, resolver))
+            if '$ref' not in node:
+                return candidates
+            if type(node['$ref']) is not str:
+                raise _Opaque()
+            resolved = resolver.lookup(node['$ref'])
+            if self._admitted is None:
+                self._admitted = _schema_dicts(self.schema)
+            if type(resolved.contents) is not dict or id(resolved.contents) not in self._admitted:
+                raise _Opaque()
+            node, resolver = resolved.contents, resolved.resolver
+
+    def segments(self, error):
+        tokens = list(error.absolute_schema_path)
+        path = list(error.absolute_path)
+        root = self.schema
+        if type(root) is not dict or '$schema' in root and root['$schema'] not in _DIALECTS:
+            raise _Opaque()
+        resolver = self.registry.resolver_with_root(DRAFT202012.create_resource(root))
+        budget = [_WALK_BUDGET]
+        results = set()
+        self._walk(root, resolver, tokens, 0, path, 0, (), results, budget)
+        if len(results) != 1:
+            raise _Opaque()
+        return results.pop()
+
+    def _walk(self, node, resolver, tokens, t, path, p, named, results, budget):
+        budget[0] -= 1
+        if budget[0] < 0:
+            raise _Opaque()
+        if t == len(tokens):
+            if p != len(path):
+                raise _Opaque()
+            results.add(named)
+            return
+        keyword = tokens[t]
+        if type(node) is bool:
+            raise _Opaque()  # Tokens cannot continue below a boolean schema.
+        matches = 0
+        for candidate, scope in self._closure(node, resolver):
+            if type(keyword) is not str or keyword not in candidate:
+                continue
+            if t + 1 == len(tokens):
+                # The failing keyword itself: nothing below it is applied.
+                if p != len(path):
+                    continue
+                matches += 1
+                results.add(named)
+                continue
+            value = candidate[keyword]
+            if keyword in _IN_PLACE:
+                argument = _IN_PLACE[keyword]
+                consumed = False
+            elif keyword in _DESCENDING:
+                argument = _DESCENDING[keyword]
+                consumed = True
+            else:
+                raise _Opaque()
+            step = t + 1
+            if argument:
+                if step >= len(tokens):
+                    raise _Opaque()
+                key = tokens[step]
+                step += 1
+                if type(value) is list:
+                    if type(key) is not int or not 0 <= key < len(value):
+                        continue
+                elif type(value) is not dict or type(key) is not str or key not in value:
+                    continue
+                child = value[key]
+            else:
+                child = value
+            label = None
+            if consumed:
+                if p >= len(path):
+                    # jsonschema omits the path element of a false subschema.
+                    if child is False and step == len(tokens):
+                        matches += 1
+                        results.add(named)
+                    continue
+                element = path[p]
+                if keyword in {'properties', 'patternProperties', 'additionalProperties'}:
+                    if type(element) is not str:
+                        continue
+                    if keyword == 'properties':
+                        if element != key:
+                            continue
+                        if _DECLARED_KEY.fullmatch(element) and len(element.encode()) <= 64:
+                            label = element
+                elif type(element) is not int or keyword == 'prefixItems' and element != key:
+                    continue
+            matches += 1
+            scope = (scope.in_subresource(DRAFT202012.create_resource(child))
+                     if type(child) is dict else scope)
+            self._walk(child, scope, tokens, step, path, p + consumed,
+                       named + ((p, label),) if label is not None else named, results, budget)
+        if not matches:
+            raise _Opaque()
+
+
+def _issue(error, names=None):
+    names = dict(names or ())
     location = '$'
-    for part in error.path:
-        location += f'[{part}]' if type(part) is int else '.*'
+    for index, part in enumerate(error.path):
+        location += (f'[{part}]' if type(part) is int else
+                     f'.{names[index]}' if index in names else '.*')
         if len(location) > 128:
             location = location[:128]
             break
@@ -220,14 +375,30 @@ def _issue(error):
     return f'{location}: {name} validation failed'[:256]
 
 
-def evaluate_schema(schema, instance, *, profile=None, max_errors=5):
+def _declared_issue(walker, error):
+    try:
+        names = walker.segments(error)
+    except Exception:
+        # Unresolvable or ambiguous walks fall back to the opaque location.
+        names = None
+    return _issue(error, names)
+
+
+def evaluate_schema(schema, instance, *, profile=None, max_errors=5, paths='opaque'):
     """Return safe bounded invalid-instance issues, or raise an evaluator failure.
 
     Legacy instances receive no newly introduced byte, depth or node caps.
     No format checker, custom resolver, filesystem or remote retrieval is used.
+
+    paths='opaque' (the default) reports every object key as `.*`.
+    paths='declared' names a key only when it is declared in the `properties`
+    of the subschema applied at that point and is at most 64 bytes of
+    `[A-Za-z0-9_-]`; every other key stays `.*`. Array indexes are unchanged.
     """
     if type(max_errors) is not int or max_errors <= 0:
         raise ValueError('max_errors must be a positive integer')
+    if type(paths) is not str or paths not in PATH_MODES:
+        raise ValueError("paths must be 'opaque' or 'declared'")
     if profile is not None:
         try:
             schema, registry = _prepare(schema, profile)
@@ -242,6 +413,10 @@ def evaluate_schema(schema, instance, *, profile=None, max_errors=5):
         registry = Registry()
     try:
         validator = Draft202012Validator(schema, registry=registry)
-        return [_issue(error) for error in islice(validator.iter_errors(instance), max_errors)]
+        errors = islice(validator.iter_errors(instance), max_errors)
+        if paths == 'opaque':
+            return [_issue(error) for error in errors]
+        walker = _DeclaredPaths(schema, registry)
+        return [_declared_issue(walker, error) for error in errors]
     except Exception:
         raise SchemaEvaluationError() from None
