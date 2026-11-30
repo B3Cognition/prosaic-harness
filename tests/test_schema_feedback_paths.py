@@ -373,6 +373,31 @@ def test_native_retry_feedback_follows_the_step_option(tmp_path, monkeypatch, fe
     assert HOSTILE not in json.dumps(calls)[json.dumps(calls).index('validation_feedback'):]
 
 
+@pytest.mark.parametrize('feedback,expected', [
+    (None, {}), ('opaque', {'paths': 'opaque'}), ('declared_paths', {'paths': 'declared'})])
+def test_engine_passes_paths_only_when_the_option_is_present(tmp_path, monkeypatch, feedback, expected):
+    from prosaic_harness import engine
+    seen = []
+
+    def spy(schema, value, **kwargs):
+        seen.append({key: kwargs[key] for key in kwargs if key == 'paths'})
+        return evaluate_schema(schema, value, **kwargs)
+    monkeypatch.setattr(engine, 'evaluate_schema', spy)
+    harness, _ = native_harness(tmp_path, monkeypatch, feedback, ['{"found":true,"label":"ok"}'])
+    assert harness.run({'task': 'find'})['status'] == 'completed'
+    assert seen == [expected]
+
+
+@pytest.mark.parametrize('value', ['declared', 'Declared_Paths', None, ['declared_paths']])
+def test_engine_fails_loudly_on_a_value_admission_would_reject(tmp_path, monkeypatch, value):
+    harness, _ = native_harness(tmp_path, monkeypatch, None, [])
+    with pytest.raises(ValueError, match='unsupported schema_feedback value'):
+        harness._schema_feedback({'kind': 'agent', 'schema_feedback': value})
+    # Non-agent steps and steps without the option never consult the table.
+    assert harness._schema_feedback({'kind': 'tool', 'schema_feedback': value}) == {}
+    assert harness._schema_feedback({'kind': 'agent'}) == {}
+
+
 # --- end to end through the real Runtime and a local HTTP endpoint -------------------------
 
 @pytest.fixture

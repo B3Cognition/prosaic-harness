@@ -170,8 +170,10 @@ class Harness:
             return {}
         from .graph_admission import SCHEMA_FEEDBACK
         value = step['schema_feedback']
-        # Admission rejects other values; anything unexpected stays opaque.
-        return {'paths': SCHEMA_FEEDBACK.get(value, 'opaque') if type(value) is str else 'opaque'}
+        # Admission guarantees a known value; anything else is a broken invariant.
+        if type(value) is not str or value not in SCHEMA_FEEDBACK:
+            raise ValueError(f'unsupported schema_feedback value: {value!r:.80}')
+        return {'paths': SCHEMA_FEEDBACK[value]}
 
     def _output(self, text):
         if not self._admission:

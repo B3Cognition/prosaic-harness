@@ -210,6 +210,7 @@ def admit_schema(schema, *, profile):
 
 
 PATH_MODES = frozenset({'opaque', 'declared'})
+# ASCII-only class (no \w), so 1-64 characters is also 1-64 bytes.
 _DECLARED_KEY = re.compile(r'[A-Za-z0-9_-]{1,64}')
 # Keywords whose subschema applies to the same instance (no path element).
 _IN_PLACE = {'allOf': True, 'anyOf': True, 'oneOf': True, 'dependentSchemas': True,
@@ -351,7 +352,7 @@ class _DeclaredPaths:
                     if keyword == 'properties':
                         if element != key:
                             continue
-                        if _DECLARED_KEY.fullmatch(element) and len(element.encode()) <= 64:
+                        if _DECLARED_KEY.fullmatch(element):
                             label = element
                 elif type(element) is not int or keyword == 'prefixItems' and element != key:
                     continue
