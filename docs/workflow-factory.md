@@ -600,6 +600,39 @@ ALWAYS preserve an uncertain effect for explicit host resolution. NEVER use
 Runtime uncertainty failures produce terminal invocation failure receipts;
 Harness does not implement a business journal or automatic model retry.
 
+## Snapshot-testing fingerprints
+
+`workflow.fingerprint` seals the whole Runtime config, including every profile
+`base_url`. A test suite that serves a stub endpoint on an ephemeral loopback
+port therefore gets a new fingerprint on every run. Use the test-only helpers in
+`prosaic_harness.testing` for snapshots instead of patching Harness internals:
+
+```python
+from prosaic_harness.testing import stable_fingerprint, stable_identity
+
+def test_workflow_seal_snapshot(stub_endpoint, snapshot):
+    workflow = make_factory(base_url=f'http://127.0.0.1:{stub_endpoint.port}/v1').build(graph)
+    assert stable_fingerprint(workflow) == snapshot   # Same on every run.
+    assert workflow.fingerprint != snapshot           # The real seal still names the port.
+```
+
+`stable_identity(config)` returns `runtime_identity(config)` with the explicit
+port of every loopback `base_url` (`localhost`, `127.0.0.0/8`, `[::1]`) set to
+`0`. Scheme, host spelling, path, URLs without a port and every non-loopback URL
+are unchanged, so those differences still change the stable fingerprint.
+Malformed URLs are left verbatim. `stable_fingerprint(workflow)` first checks
+that the workflow's sealed material still reproduces `workflow.fingerprint`,
+then digests that same material with `stable_identity`. When no profile uses a
+loopback port the two fingerprints are equal.
+
+ALWAYS treat stable fingerprints as test snapshots only. NEVER compare them with
+production seals, persist them as workflow identity or use them for admission;
+the engine does not import `prosaic_harness.testing`. Production sealing uses
+the exported `prosaic_harness.digest` and `prosaic_harness.runtime_identity`,
+and a real endpoint change still changes `workflow.fingerprint`. Native bundle
+identities (`WorkflowBundle.identity`) also include the Runtime config and are
+not normalised by these helpers.
+
 ## Offline installed-wheel check
 
 Use the exact candidate checkout for the smoke script and a fresh environment

@@ -441,6 +441,8 @@ or usage error, 130 interrupted. Waiting is explicit, not final acceptance.
 Tests cover schema retries, branching/repair, human choices, bounds, interrupted
 calls, receipt recovery, definition changes, locking, tool scope, and transport
 integration. Live runs are opt-in examples, not part of the offline suite.
+For fingerprint snapshots against an ephemeral loopback endpoint, see
+[Snapshot-testing fingerprints](docs/workflow-factory.md#snapshot-testing-fingerprints).
 
 ## Structured JSON tools
 

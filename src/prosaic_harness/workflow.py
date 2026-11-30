@@ -20,10 +20,16 @@ from .workflow_rules import RuleBindings, material as rule_material, CAPS
 
 
 def digest(value):
+    """SHA-256 hex digest of the canonical (sorted-key, finite) JSON form of ``value``."""
     return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def runtime_identity(config):
+    """JSON identity of a Runtime config as sealed into workflow fingerprints.
+
+    Every profile ``base_url`` is included verbatim, so a different endpoint
+    always yields a different fingerprint.
+    """
     value = asdict(config) | {'allowed_tools': sorted(config.allowed_tools)}
     for endpoint in value.get('profiles', {}).values():
         if endpoint.get('supported_efforts') is None:
@@ -112,15 +118,19 @@ class Workflow:
         return json.loads(getattr(self, '_registered_descriptors_json', '{}'))
 
     def current_fingerprint(self):
+        return digest(self._fingerprint_payload())
+
+    def _fingerprint_payload(self, identity=runtime_identity):
+        """Material sealed as ``fingerprint``; ``identity`` exists only for test helpers."""
         from .context_packs.bindings import material as context_material
         from .tool_contracts import material as tool_contract_material
         from .parallel_tools import parallel_material
         from .mcp_tools import yaml_operation_material
-        return digest({'workflow': self.definition, 'runtime': runtime_identity(self.config),
+        return {'workflow': self.definition, 'runtime': identity(self.config),
                        **rule_material(self), **yaml_operation_material(self), **context_material(self), **tool_contract_material(self), **parallel_material(self), 'schemas': self.schemas, 'prose': {name: a.digest for name, a in self.artifacts.items()},
                        **({'acquisitions': {name: a.digest for name, a in self.acquisitions.items()}} if self.acquisitions else {}),
                        **({'custom_tools': self.tool_descriptors} if self._tool_descriptors else {}),
-                       **({'allowed_direct_tools': sorted(self.allowed_direct_tools)} if self.allowed_direct_tools else {})})
+                       **({'allowed_direct_tools': sorted(self.allowed_direct_tools)} if self.allowed_direct_tools else {})}
 
     def snapshot(self):
         evidence = {}

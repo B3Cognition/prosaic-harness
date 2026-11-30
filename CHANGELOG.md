@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Add test-only `prosaic_harness.testing.stable_identity` and `stable_fingerprint`. They normalise the explicit port
+  of loopback `base_url` values to `0` so fingerprint snapshots survive ephemeral test endpoints. Production sealing
+  and admission are unchanged, and the engine never imports the testing module.
+- Export and document `prosaic_harness.digest` and `prosaic_harness.runtime_identity`. Behaviour is unchanged.
+- See [Snapshot-testing fingerprints](docs/workflow-factory.md#snapshot-testing-fingerprints).
+
 ## 0.9.22
 
 - Context-pack records and conversation bindings read back the canonical bytes they encoded themselves without
