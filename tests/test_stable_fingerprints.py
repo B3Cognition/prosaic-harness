@@ -11,7 +11,8 @@ import yaml
 from prosaic_runtime import EndpointConfig, ProsaicArtifact
 
 import prosaic_harness
-from prosaic_harness import Workflow, digest, runtime_identity
+from prosaic_harness import Workflow
+from prosaic_harness.workflow import digest, runtime_identity
 from prosaic_harness.testing import stable_fingerprint, stable_identity
 from test_workflow_factory import config, factory, graph
 
@@ -112,6 +113,28 @@ def test_urls_that_do_not_round_trip_keep_every_difference(url):
     assert stable_identity(endpoint_config(url))['profiles']['p0']['base_url'] == url
     assert stable_fingerprint(workflow) == workflow.fingerprint != clean.fingerprint
     assert stable_fingerprint(workflow) != stable_fingerprint(clean)
+
+
+# Every form docs/workflow-factory.md lists as left verbatim, port included.
+VERBATIM = ['http://u:p@127.0.0.1:{port}/', 'http://localhost.:{port}/v1', 'http://0.0.0.0:{port}/v1',
+            'http://[::ffff:127.0.0.1]:{port}/v1', 'http://[::1%lo0]:{port}/v1', 'http://127.1:{port}/v1',
+            'http://localhost/v1', 'http://localhost:99999/v1', 'http://localhost:port/v1',
+            ' http://127.0.0.1:{port}/v1', 'http://127.0.0.1:{port}/v\t1', 'http://127.0.0.1:{port}/v1?',
+            'http://127.0.0.1:{port}/v1#']
+
+
+@pytest.mark.parametrize('template', VERBATIM)
+def test_documented_verbatim_forms_keep_their_port(template):
+    identities = []
+    for port in (50123, 50124):
+        url = template.format(port=port)
+        cfg = endpoint_config('http://localhost:1/v1')
+        object.__setattr__(cfg.profiles['p0'], 'base_url', url)  # Runtime rejects userinfo.
+        assert stable_identity(cfg)['profiles']['p0']['base_url'] == url
+        assert stable_identity(cfg) == runtime_identity(cfg)
+        identities.append(stable_identity(cfg))
+    if '{port}' in template:
+        assert identities[0] != identities[1]
 
 
 def test_stable_identity_returns_fresh_data_without_touching_config():

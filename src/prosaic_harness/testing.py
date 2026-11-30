@@ -49,7 +49,10 @@ def stable_identity(config):
     """``runtime_identity(config)`` with every explicit loopback port set to 0.
 
     Loopback means ``localhost``, 127.0.0.0/8 and ``::1``. Scheme, host, path and
-    every non-loopback URL are unchanged; URLs without a port are unchanged.
+    every non-loopback URL are unchanged. Left verbatim, port included: userinfo,
+    ``localhost.``, ``0.0.0.0``, ``[::ffff:127.0.0.1]``, scoped ``[::1%lo0]``,
+    ``127.1``, URLs without a port, malformed ports, and URLs ``urlsplit`` does
+    not round-trip exactly (whitespace, empty ``?`` or ``#``).
     Test-only: the result MUST NOT be compared with production seals.
     """
     value = runtime_identity(config)

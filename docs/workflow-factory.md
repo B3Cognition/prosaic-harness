@@ -618,19 +618,32 @@ def test_workflow_seal_snapshot(stub_endpoint, snapshot):
 
 `stable_identity(config)` returns `runtime_identity(config)` with the explicit
 port of every loopback `base_url` (`localhost`, `127.0.0.0/8`, `[::1]`) set to
-`0`. Scheme, host spelling, path, URLs without a port and every non-loopback URL
-are unchanged, so those differences still change the stable fingerprint.
-Malformed URLs, and URLs that `urlsplit` does not round-trip exactly
-(surrounding whitespace, embedded tabs or newlines, an empty `?` or `#`), are
-left verbatim. `stable_fingerprint(workflow)` first checks that the workflow's sealed material still reproduces `workflow.fingerprint`,
-then digests that same material with `stable_identity`. When no profile uses a
-loopback port the two fingerprints are equal.
+`0`. Scheme, host spelling, path and every non-loopback URL are unchanged, so
+those differences still change the stable fingerprint.
+
+These forms are left verbatim, port included, so a fixture that uses one still
+gets a different stable fingerprint on every run:
+
+- URLs with userinfo, such as `http://u:p@127.0.0.1:8080/` (Runtime also rejects
+  credentials in `base_url`).
+- `localhost.` with a trailing dot.
+- `0.0.0.0`.
+- IPv4-mapped `[::ffff:127.0.0.1]` and scoped IPv6 such as `[::1%lo0]`.
+- Short IPv4 forms such as `127.1`.
+- URLs without a port; an implicit port never equals an explicit one.
+- Malformed ports, such as `:99999` or `:port`.
+- URLs that `urlsplit` does not round-trip exactly: surrounding whitespace,
+  embedded tabs or newlines, an empty `?` or `#`.
+
+`stable_fingerprint(workflow)` first checks that the workflow's sealed material
+still reproduces `workflow.fingerprint`, then digests that same material with
+`stable_identity`. When no profile uses a loopback port the two fingerprints
+are equal.
 
 ALWAYS treat stable fingerprints as test snapshots only. NEVER compare them with
 production seals, persist them as workflow identity or use them for admission;
-the engine does not import `prosaic_harness.testing`. Production sealing uses
-the exported `prosaic_harness.digest` and `prosaic_harness.runtime_identity`,
-and a real endpoint change still changes `workflow.fingerprint`. Native bundle
+the engine does not import `prosaic_harness.testing`. Production sealing is
+unchanged, and a real endpoint change still changes `workflow.fingerprint`. Native bundle
 identities (`WorkflowBundle.identity`) also include the Runtime config and are
 not normalised by these helpers.
 

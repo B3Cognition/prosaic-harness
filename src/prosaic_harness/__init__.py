@@ -2,7 +2,7 @@
 __version__ = '0.9.22'
 
 from .engine import Harness
-from .workflow import Workflow, digest, runtime_identity
+from .workflow import Workflow
 from .factory import WorkflowCatalog, WorkflowBindings, WorkflowPolicy, WorkflowFactory
 from .bundles import WorkflowBundle, WorkflowReference, PreparedWorkflow
 from .errors import WorkflowAdmissionError, HumanResponseError
@@ -20,9 +20,6 @@ __all__ = ['Harness', 'Workflow', 'Validator', 'CheckContext', 'FileRunStore', '
 __all__ += ['WorkflowCatalog', 'WorkflowBindings', 'WorkflowPolicy', 'WorkflowFactory',
             'WorkflowAdmissionError', 'HumanResponseError', 'PendingInteraction']
 __all__ += ['WorkflowBundle', 'WorkflowReference', 'PreparedWorkflow']
-# Fingerprint primitives used by production sealing; test-only variants live in
-# prosaic_harness.testing and are deliberately not imported here.
-__all__ += ['digest', 'runtime_identity']
 
 from .conversation_bindings import (ConversationBindings, ConversationPolicy,
     ConversationScope, RunAuthorizer, ConfirmationRule, WorkflowRegistration)
