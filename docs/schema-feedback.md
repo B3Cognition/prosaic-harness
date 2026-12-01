@@ -47,7 +47,8 @@ A path segment for an object key is printed as `.key` only when all of these hol
    `dependentSchemas`, `then`, `else`, `items`, `prefixItems`,
    `additionalProperties`, `patternProperties`, or a `$ref` that resolves
    to a schema inside the admitted document (for example `#/$defs/...` or a
-   local `$anchor`).
+   local `$anchor`). When a `$ref` resolves to the boolean schema `true` or
+   `false`, the keys declared in its sibling `properties` are still named.
 2. The key is 1 to 64 bytes and uses only `A-Z`, `a-z`, `0-9`, `_` and `-`.
 
 Everything else stays `.*`, including keys matched only by

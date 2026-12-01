@@ -88,6 +88,62 @@ def test_ref_with_a_sibling_declaring_the_same_key_is_named(sibling):
     assert both(schema, {'r': {'a': 'ok'}}) == []
 
 
+def test_ref_to_a_true_schema_keeps_its_declared_siblings():
+    # Review fixture: the boolean target used to discard the sibling `properties`.
+    schema = {'$defs': {'any': True}, 'type': 'object',
+              'properties': {'report': {'$ref': '#/$defs/any', 'properties': {'count': {'type': 'integer'}}}}}
+    plain = {'type': 'object', 'properties': {'report': {'properties': {'count': {'type': 'integer'}}}}}
+    value = {'report': {'count': 'x'}}
+    assert both(schema, value) == both(plain, value) == ['$.report.count: type validation failed']
+    assert both(schema, {'report': {'count': 1}}) == []
+
+
+def test_ref_to_a_false_schema_keeps_its_declared_siblings():
+    schema = {'$defs': {'never': False}, 'type': 'object',
+              'properties': {'report': {'$ref': '#/$defs/never', 'properties': {'count': {'type': 'integer'}}}}}
+    assert both(schema, {'report': {'count': 'x'}}) == ['$.report: schema validation failed',
+                                                         '$.report.count: type validation failed']
+
+
+def test_ref_chain_ending_at_a_boolean_names_only_declared_keys():
+    # The chain passes through a dict before reaching `true`; an undeclared
+    # (model-written) key next to it stays opaque. `size` is declared only in the
+    # `$ref` target, so the sibling `additionalProperties` also rejects it, and
+    # that second error stays opaque.
+    schema = {'$defs': {'any': True, 'link': {'$ref': '#/$defs/any', 'properties': {'size': {'type': 'integer'}}}},
+              'type': 'object',
+              'properties': {'report': {'$ref': '#/$defs/link', 'properties': {'count': {'type': 'integer'}},
+                                        'additionalProperties': {'type': 'integer'}}}}
+    issues = both(schema, {'report': {'count': 'x', 'size': 'y', HOSTILE: 'z'}})
+    assert sorted(issues) == ['$.report.*: type validation failed',
+                              '$.report.*: type validation failed',
+                              '$.report.count: type validation failed',
+                              '$.report.size: type validation failed']
+    assert not any(HOSTILE in issue or 'ignore' in issue for issue in issues)
+
+
+@pytest.mark.parametrize('target', [True, False])
+def test_boolean_ref_sibling_hostile_keys_stay_opaque(target):
+    schema = {'$defs': {'b': target}, 'type': 'object',
+              'properties': {'report': {'$ref': '#/$defs/b', 'patternProperties': {'^ig': {'type': 'integer'}},
+                                        'additionalProperties': {'type': 'object', 'properties': {
+                                            'count': {'type': 'integer'}}}}}}
+    issues = both(schema, {'report': {HOSTILE: 'x', 'other key': {'count': 'y'}}})
+    assert issues and not any(HOSTILE in issue or 'ignore' in issue or 'other' in issue for issue in issues)
+    assert '$.report.*: type validation failed' in issues
+    assert '$.report.*.count: type validation failed' in issues
+
+
+def test_boolean_ref_siblings_in_arrays_and_nested_objects_are_named():
+    schema = {'$defs': {'any': True}, 'type': 'object', 'properties': {
+        'rows': {'type': 'array', 'items': {'$ref': '#/$defs/any', 'properties': {
+            'cell': {'$ref': '#/$defs/any', 'properties': {'value': {'type': 'number'}}}}}},
+        'pair': {'type': 'array', 'prefixItems': [{'$ref': '#/$defs/any', 'properties': {'label': {'type': 'string'}}}]}}}
+    value = {'rows': [{'cell': {'value': 1}}, {'cell': {'value': 'n/a'}}], 'pair': [{'label': 3}]}
+    assert both(schema, value) == ['$.rows[1].cell.value: type validation failed',
+                                   '$.pair[0].label: type validation failed']
+
+
 def test_combinators_and_conditionals_keep_declared_names():
     schema = {'type': 'object', 'allOf': [{'properties': {'mode': {'enum': ['a', 'b']}}}],
               'if': {'properties': {'mode': {'const': 'a'}}},

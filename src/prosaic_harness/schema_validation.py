@@ -268,6 +268,11 @@ class _DeclaredPaths:
             if type(node['$ref']) is not str:
                 raise _Opaque()
             resolved = resolver.lookup(node['$ref'])
+            if type(resolved.contents) is bool:
+                # A boolean target has no keywords, so it can neither raise a
+                # keyword error nor name a key. The candidates already collected
+                # (the referencing node's own siblings) still apply.
+                return candidates
             if self._admitted is None:
                 self._admitted = _schema_dicts(self.schema)
             if type(resolved.contents) is not dict or id(resolved.contents) not in self._admitted:
