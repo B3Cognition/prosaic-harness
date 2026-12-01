@@ -619,7 +619,9 @@ def test_workflow_seal_snapshot(stub_endpoint, snapshot):
 `stable_identity(config)` returns `runtime_identity(config)` with the explicit
 port of every loopback `base_url` (`localhost`, `127.0.0.0/8`, `[::1]`) set to
 `0`. Scheme, host spelling, path and every non-loopback URL are unchanged, so
-those differences still change the stable fingerprint.
+those differences still change the stable fingerprint. Letter case is kept too:
+`HTTP://LOCALHOST:50123/v1` becomes `HTTP://LOCALHOST:0/v1`, which differs from
+`http://localhost:0/v1`.
 
 These forms are left verbatim, port included, so a fixture that uses one still
 gets a different stable fingerprint on every run:

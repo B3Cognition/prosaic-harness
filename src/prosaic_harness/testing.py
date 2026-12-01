@@ -37,19 +37,25 @@ def _stable_url(url):
     # urlsplit strips surrounding whitespace, removes tabs and newlines anywhere
     # and drops an empty "?" or "#". Normalise only URLs it round-trips exactly,
     # so nothing but the port can differ between the sealed and stable forms.
-    if urlunsplit(parts) != url:
+    # It also lowercases the scheme, which Runtime accepts in any case
+    # ("HTTP://"): compare the scheme case-insensitively, everything after it
+    # exactly, and keep the caller's scheme spelling in the result.
+    scheme = len(parts.scheme)
+    if url[:scheme].lower() != parts.scheme or url[scheme:] != urlunsplit(parts)[scheme:]:
         return url
     # Without userinfo the netloc is exactly "host:port"; keep the host spelling.
     if port is None or host is None or '@' in parts.netloc or not _is_loopback(host):
         return url
-    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition(':')[0] + ':0'))
+    stable = urlunsplit(parts._replace(netloc=parts.netloc.rpartition(':')[0] + ':0'))
+    return url[:scheme] + stable[scheme:]
 
 
 def stable_identity(config):
     """``runtime_identity(config)`` with every explicit loopback port set to 0.
 
-    Loopback means ``localhost``, 127.0.0.0/8 and ``::1``. Scheme, host, path and
-    every non-loopback URL are unchanged. Left verbatim, port included: userinfo,
+    Loopback means ``localhost``, 127.0.0.0/8 and ``::1``, in any letter case.
+    Scheme and host spelling (letter case included), path and every non-loopback
+    URL are unchanged. Left verbatim, port included: userinfo,
     ``localhost.``, ``0.0.0.0``, ``[::ffff:127.0.0.1]``, scoped ``[::1%lo0]``,
     ``127.1``, URLs without a port, malformed ports, and URLs ``urlsplit`` does
     not round-trip exactly (whitespace, empty ``?`` or ``#``).

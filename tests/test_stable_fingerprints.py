@@ -17,10 +17,14 @@ from prosaic_harness.testing import stable_fingerprint, stable_identity
 from test_workflow_factory import config, factory, graph
 
 LOOPBACK = ['http://localhost:{port}/v1', 'https://LOCALHOST:{port}/v1', 'http://127.0.0.1:{port}/v1',
-            'http://127.8.9.10:{port}/api/v1', 'http://[::1]:{port}/v1', 'http://[::1]:{port}']
+            'http://127.8.9.10:{port}/api/v1', 'http://[::1]:{port}/v1', 'http://[::1]:{port}',
+            # Runtime accepts any scheme case; the result keeps the caller's spelling.
+            'HTTP://localhost:{port}/v1', 'Http://LOCALHOST:{port}/v1', 'HTTPS://[::1]:{port}/v1',
+            'hTTp://127.0.0.1:{port}', 'HTTP://LocalHost:{port}/Api/V1']
 REMOTE = ['http://192.0.2.10:{port}/v1', 'https://api.example.test:{port}/v1',
           'http://[2001:db8::1]:{port}/v1', 'http://localhost.example.test:{port}/v1',
-          'http://128.0.0.1:{port}/v1', 'http://[::ffff:127.0.0.1]:{port}/v1']
+          'http://128.0.0.1:{port}/v1', 'http://[::ffff:127.0.0.1]:{port}/v1',
+          'HTTP://192.0.2.10:{port}/v1', 'HTTPS://API.EXAMPLE.TEST:{port}/v1']
 
 
 def endpoint_config(*urls):
@@ -62,12 +66,29 @@ def test_non_loopback_hosts_are_never_normalised(template):
     ('http://localhost:50123/v1', 'https://localhost:50124/v1'),
     ('http://[::1]:50123/v1', 'http://127.0.0.1:50124/v1'),
     ('http://localhost:50123/v1', 'http://192.0.2.10:50124/v1'),
+    # Letter case is a difference too, so it is never folded away.
+    ('http://localhost:50123/v1', 'HTTP://localhost:50124/v1'),
+    ('https://[::1]:50123/v1', 'Https://[::1]:50124/v1'),
+    ('http://localhost:50123/v1', 'http://LOCALHOST:50124/v1'),
+    ('HTTP://localhost:50123/v1', 'HTTP://localhost:50124/V1'),
 ])
 def test_path_scheme_and_host_differences_remain_in_both_modes(left, right):
     a, b = build(left), build(right)
     assert a.fingerprint != b.fingerprint
     assert stable_fingerprint(a) != stable_fingerprint(b)
 
+
+
+def test_uppercase_scheme_port_is_normalised_and_spelling_kept():
+    # The reviewer's case: only the port differs, so the stable fingerprints match.
+    a, b = build('HTTP://localhost:50123/v1'), build('HTTP://localhost:50124/v1')
+    assert a.fingerprint != b.fingerprint
+    assert stable_fingerprint(a) == stable_fingerprint(b)
+    assert stable_identity(endpoint_config('HTTP://localhost:50123/v1'))['profiles']['p0']['base_url'] == \
+        'HTTP://localhost:0/v1'
+    # The scheme spelling is part of the sealed URL, so it is not folded into "http".
+    lower = build('http://localhost:50123/v1')
+    assert stable_fingerprint(a) != stable_fingerprint(lower)
 
 def test_every_profile_is_normalised_independently():
     first = endpoint_config('http://localhost:50123/v1', 'http://[::1]:50124/v1', 'https://api.example.test:8443/v1')
@@ -104,7 +125,9 @@ def test_malformed_or_credentialed_urls_are_left_verbatim(url):
 
 @pytest.mark.parametrize('url', ['http://127.0.0.1:50123/v\t1', 'http://127.0.0.1:50123/v1\n',
                                  ' http://127.0.0.1:50123/v1', 'http://local\rhost:50123/v1',
-                                 'http://127.0.0.1:50123/v1?', 'http://127.0.0.1:50123/v1#'])
+                                 'http://127.0.0.1:50123/v1?', 'http://127.0.0.1:50123/v1#',
+                                 'HTTP://127.0.0.1:50123/v1?', ' HTTP://127.0.0.1:50123/v1',
+                                 'HT\tTP://127.0.0.1:50123/v1', 'HTTP://127.0.0.1:50123/v1\n'])
 def test_urls_that_do_not_round_trip_keep_every_difference(url):
     # Runtime accepts these, and urlsplit would silently drop the whitespace or
     # empty query that makes them differ from the clean URL.
@@ -120,7 +143,8 @@ VERBATIM = ['http://u:p@127.0.0.1:{port}/', 'http://localhost.:{port}/v1', 'http
             'http://[::ffff:127.0.0.1]:{port}/v1', 'http://[::1%lo0]:{port}/v1', 'http://127.1:{port}/v1',
             'http://localhost/v1', 'http://localhost:99999/v1', 'http://localhost:port/v1',
             ' http://127.0.0.1:{port}/v1', 'http://127.0.0.1:{port}/v\t1', 'http://127.0.0.1:{port}/v1?',
-            'http://127.0.0.1:{port}/v1#']
+            'http://127.0.0.1:{port}/v1#', 'HTTP://u:p@127.0.0.1:{port}/', 'HTTP://127.0.0.1:{port}/v1?',
+            'HTTP://localhost.:{port}/v1']
 
 
 @pytest.mark.parametrize('template', VERBATIM)
