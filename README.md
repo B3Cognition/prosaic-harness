@@ -335,10 +335,13 @@ Optional inputs can carry stale feedback, not required approval dependencies.
 Arguments also include `artifact_bindings` and declared file `sources`.
 Raw transport stdout must be one JSON value; a single
 JSON Markdown fence is also accepted. Schema failures do not advance the graph.
+By default schema feedback hides every object key as `.*`. Set
+`schema_feedback: declared_paths` on an agent step to name keys declared in the
+schema's `properties`; see [schema feedback paths](docs/schema-feedback.md).
 
 | Step kind | Fields and behavior |
 | --- | --- |
-| `agent` | `agent`, `schema`, `next`; optional `acquisition` prose ID, input IDs, tools/read roots, required successful tools, attempts, visits |
+| `agent` | `agent`, `schema`, `next`; optional `acquisition` prose ID, input IDs, tools/read roots, required successful tools, attempts, visits, `schema_feedback` |
 | `gate` | `from`, `field` (list of keys), `equals`, `pass`, `fail`; missing data blocks |
 | `check` | `from`, trusted `validators`, `pass`, `fail`; no model call |
 | `pause` | `question`, `choices` mapping named answers to next steps |
