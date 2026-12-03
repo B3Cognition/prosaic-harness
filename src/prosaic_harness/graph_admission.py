@@ -14,13 +14,15 @@ from .errors import GraphAdmissionError, logical_location, logical_alias
 
 STEP_KEYS = {
     'agent': {'kind', 'agent', 'acquisition', 'schema', 'inputs', 'optional_inputs', 'next',
-              'max_attempts', 'max_visits', 'tools', 'read_roots', 'require_tools', 'require_reads', 'validators', 'initial_tool', 'contextPack', 'parallel_tools'},
+              'max_attempts', 'max_visits', 'tools', 'read_roots', 'require_tools', 'require_reads', 'validators', 'initial_tool', 'contextPack', 'parallel_tools', 'schema_feedback'},
     'tool': {'kind', 'tool', 'arguments', 'schema', 'next', 'inputs', 'optional_inputs', 'validators', 'max_visits'},
     'gate': {'kind', 'from', 'field', 'equals', 'pass', 'fail', 'max_visits'},
     'check': {'kind', 'from', 'validators', 'pass', 'fail', 'max_visits'},
     'pause': {'kind', 'question', 'choices', 'max_visits', 'requires', 'response_schema', 'validators'},
     'finish': {'kind', 'outcome', 'max_visits', 'requires'},
 }
+# Step value -> evaluate_schema(paths=...). Omitted keeps opaque, unsealed bytes.
+SCHEMA_FEEDBACK = {'opaque': 'opaque', 'declared_paths': 'declared'}
 LIMIT_KEYS = {'max_calls', 'max_visits', 'timeout_s', 'max_tokens', 'max_run_s', *CAPS}
 ROOT_KEYS = {'version', 'name', 'start', 'limits', 'steps', 'source', 'runtime', 'evidence', 'contextPacks', 'agentContextPacks'}
 
@@ -128,6 +130,10 @@ def validate_resolved_workflow(workflow, *, descriptors, profile=None, native=Fa
             if set(required) - set(granted):
                 raise ValueError('require_tools must be a subset of granted tools')
             validate_initial_tool(step)
+            feedback = step.get('schema_feedback', 'opaque')
+            if type(feedback) is not str or feedback not in SCHEMA_FEEDBACK:
+                raise GraphAdmissionError('schema_feedback must be opaque or declared_paths',
+                    logical_location('definition', 'steps', logical_alias(name), 'schema_feedback'))
             roots = step.get('read_roots', [])
             _strings(roots, 'read_roots', empty=not native)
             if set(granted) & READ_TOOLS and not roots:
