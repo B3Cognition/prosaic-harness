@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Opt-in `schema_feedback: declared_paths` on agent steps, in YAML and native workflows, names object keys declared in
+  the output schema's `properties` in retry feedback (`$.summary: maxLength validation failed`). Keys matched by
+  `additionalProperties`, `patternProperties` or no keyword, and declared keys longer than 64 bytes or outside
+  `[A-Za-z0-9_-]`, stay `.*`. `evaluate_schema` gains `paths='opaque' | 'declared'`. The default output, and the
+  fingerprint and seal of workflows that do not set the option, are unchanged.
+- See [schema feedback paths](docs/schema-feedback.md).
+
 - Add test-only `prosaic_harness.testing.stable_identity` and `stable_fingerprint`. They normalise the explicit port
   of loopback `base_url` values to `0` so fingerprint snapshots survive ephemeral test endpoints. Production sealing
   and admission are unchanged, and the engine never imports the testing module.
