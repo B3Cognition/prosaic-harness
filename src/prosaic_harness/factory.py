@@ -350,7 +350,10 @@ class _AdmissionRecord:
     runtime_adapter: object = None
 
 
-def _identity_payload(workflow, policy, *, operation=None, adapter=None):
+def _identity_payload(workflow, policy, *, operation=None, adapter=None, identity=None):
+    """Material sealed by native admission; ``identity`` exists only for test helpers."""
+    # Resolved at call time so a patched module-level runtime_identity still applies.
+    identity = runtime_identity if identity is None else identity
     # ALWAYS bound mutable execution objects before digest/asdict consumers.
     definition = snapshot_json(workflow.definition,
         # Original UTF-8 proposals may expand under the historic ASCII seal
@@ -403,7 +406,7 @@ def _identity_payload(workflow, policy, *, operation=None, adapter=None):
     from .tool_contracts import material as tool_contract_material
     from .parallel_tools import parallel_material
     return {**rule_material(workflow), **context_material(workflow), **tool_contract_material(workflow), **parallel_material(workflow), 'workflow': definition,
-            'runtime': runtime_identity(config),
+            'runtime': identity(config),
             'schemas': schemas, 'prose': artifacts,
             **({'custom_tools': descriptors} if descriptors else {}),
             **({'operation_bindings': operation} if operation else {}),
@@ -422,10 +425,13 @@ class _NativeWorkflow(Workflow):
                              maximum_nodes=policy.max_json_nodes if policy else 65536)
 
     def current_fingerprint(self):
+        return digest(self._fingerprint_payload())
+
+    def _fingerprint_payload(self, identity=None):
         record = getattr(self, '_admission', None)
         if type(record) is not _AdmissionRecord:
             _fail('identity_mismatch')
-        return digest(_identity_payload(self, record.policy))
+        return _identity_payload(self, record.policy, identity=identity)
 
     def snapshot(self):
         return {}
