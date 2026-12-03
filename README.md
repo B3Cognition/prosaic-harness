@@ -1,5 +1,8 @@
 # Prosaic Harness
 
+Harness **0.9.23** bundles the conversation guide and runnable examples and
+adds [opt-in declared paths in schema feedback](docs/release-0.9.23.md).
+
 Harness **0.9.22** reduces repeated validation of context-pack records and
 conversation bindings. See the [0.9.22 release notes](docs/release-0.9.22.md).
 

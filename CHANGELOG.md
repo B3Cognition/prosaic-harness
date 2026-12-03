@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.23
 
 - Opt-in `schema_feedback: declared_paths` on agent steps, in YAML and native workflows, names object keys declared in
   the output schema's `properties` in retry feedback (`$.summary: maxLength validation failed`). Keys matched by
@@ -8,6 +8,9 @@
   `[A-Za-z0-9_-]`, stay `.*`. `evaluate_schema` gains `paths='opaque' | 'declared'`. The default output, and the
   fingerprint and seal of workflows that do not set the option, are unchanged.
 - See [schema feedback paths](docs/schema-feedback.md).
+- Include version-matched documentation and runnable examples in the wheel,
+  and the complete test sources and fixtures in the source distribution.
+- See the [0.9.23 release notes](docs/release-0.9.23.md).
 
 ## 0.9.22
 
