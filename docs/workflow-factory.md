@@ -600,6 +600,55 @@ ALWAYS preserve an uncertain effect for explicit host resolution. NEVER use
 Runtime uncertainty failures produce terminal invocation failure receipts;
 Harness does not implement a business journal or automatic model retry.
 
+## Snapshot-testing fingerprints
+
+`workflow.fingerprint` seals the whole Runtime config, including every profile
+`base_url`. A test suite that serves a stub endpoint on an ephemeral loopback
+port therefore gets a new fingerprint on every run. Use the test-only helpers in
+`prosaic_harness.testing` for snapshots instead of patching Harness internals:
+
+```python
+from prosaic_harness.testing import stable_fingerprint, stable_identity
+
+def test_workflow_seal_snapshot(stub_endpoint, snapshot):
+    workflow = make_factory(base_url=f'http://127.0.0.1:{stub_endpoint.port}/v1').build(graph)
+    assert stable_fingerprint(workflow) == snapshot   # Same on every run.
+    assert workflow.fingerprint != snapshot           # The real seal still names the port.
+```
+
+`stable_identity(config)` returns `runtime_identity(config)` with the explicit
+port of every loopback `base_url` (`localhost`, `127.0.0.0/8`, `[::1]`) set to
+`0`. Scheme, host spelling, path and every non-loopback URL are unchanged, so
+those differences still change the stable fingerprint. Letter case is kept too:
+`HTTP://LOCALHOST:50123/v1` becomes `HTTP://LOCALHOST:0/v1`, which differs from
+`http://localhost:0/v1`.
+
+These forms are left verbatim, port included, so a fixture that uses one still
+gets a different stable fingerprint on every run:
+
+- URLs with userinfo, such as `http://u:p@127.0.0.1:8080/` (Runtime also rejects
+  credentials in `base_url`).
+- `localhost.` with a trailing dot.
+- `0.0.0.0`.
+- IPv4-mapped `[::ffff:127.0.0.1]` and scoped IPv6 such as `[::1%lo0]`.
+- Short IPv4 forms such as `127.1`.
+- URLs without a port; an implicit port never equals an explicit one.
+- Malformed ports, such as `:99999` or `:port`.
+- URLs that `urlsplit` does not round-trip exactly: surrounding whitespace,
+  embedded tabs or newlines, an empty `?` or `#`.
+
+`stable_fingerprint(workflow)` first checks that the workflow's sealed material
+still reproduces `workflow.fingerprint`, then digests that same material with
+`stable_identity`. When no profile uses a loopback port the two fingerprints
+are equal.
+
+ALWAYS treat stable fingerprints as test snapshots only. NEVER compare them with
+production seals, persist them as workflow identity or use them for admission;
+the engine does not import `prosaic_harness.testing`. Production sealing is
+unchanged, and a real endpoint change still changes `workflow.fingerprint`. Native bundle
+identities (`WorkflowBundle.identity`) also include the Runtime config and are
+not normalised by these helpers.
+
 ## Offline installed-wheel check
 
 Use the exact candidate checkout for the smoke script and a fresh environment
