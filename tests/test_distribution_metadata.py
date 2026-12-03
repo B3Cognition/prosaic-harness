@@ -32,7 +32,7 @@ def test_clean_wheel_public_identity_and_dependencies(tmp_path, project, name,
     with tarfile.open(fileobj=io.BytesIO(archive)) as files:
         files.extractall(source, filter='data')
     distributions = tmp_path / 'dist'
-    result = subprocess.run([sys.executable, '-m', 'build', '--wheel', '--no-isolation',
+    result = subprocess.run([sys.executable, '-m', 'build', '--no-isolation',
                              '--outdir', str(distributions), str(source / project)],
                             capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -60,3 +60,18 @@ def test_clean_wheel_public_identity_and_dependencies(tmp_path, project, name,
             assert Requirement('b3-prosaic>=0.5.0,<0.6') in requirements
             assert not any(path.startswith('prosaic_harness_postgres/') for path in names)
             assert not any(requirement.name.startswith('psycopg') for requirement in requirements)
+            reference = metadata_path.removesuffix('.dist-info/METADATA') + '.data/data/share/doc/b3-prosaic-harness/'
+            for path in ('README.md', 'CHANGELOG.md', 'docs/conversations.md', f'docs/release-{version}.md',
+                         'adapters/postgres/README.md',
+                         'examples/README.md', 'examples/run_custom_tool.py',
+                         'examples/catalog-tool.yml', 'examples/catalog-checks.py',
+                         'examples/catalog_tools.py', 'examples/catalog.json',
+                         'examples/.prosaic/subagents/catalog-reader.md',
+                         'examples/schemas/catalog-result.json', 'examples/revision-review/checks.py'):
+                assert wheel.read(reference + path) == (source / path).read_bytes()
+    if project == '.':
+        with tarfile.open(next(distributions.glob('*.tar.gz'))) as sdist:
+            root = sdist.getmembers()[0].name
+            for path in ('tests/test_conversation_lifecycle.py', 'tests/test_human_responses.py',
+                         'tests/test_conversation_workflow.py', 'tests/support/conversations.py'):
+                assert sdist.extractfile(f'{root}/{path}').read() == (source / path).read_bytes()

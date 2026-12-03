@@ -1,5 +1,7 @@
-recursive-include examples *.md *.yml *.json *.py
+include CHANGELOG.md
+recursive-include examples *.md *.yml *.yaml *.json *.py
 recursive-include docs *.md
+recursive-include tests *.py *.md *.json
 include scripts/workflow_factory_smoke.py
 include scripts/conversation_smoke.py
 include scripts/release_artifacts.py
@@ -7,15 +9,8 @@ include scripts/catalogue_ontology_qualify.py qualification/test_catalogue_ontol
 include scripts/terminal_completion_smoke.py
 include scripts/context_pack_smoke.py scripts/context_pack_qualify.py
 include scripts/ci_context_pack_upstream.py
-include tests/test_context_pack_installed.py tests/test_context_pack_example.py
-include tests/test_ci_context_pack_upstream.py
 include .github/workflows/publish.yml .github/ci/bwrap.apparmor
 include LICENSE NOTICE
 include docs/release-0.9.13.md docs/release-postgres-0.4.2.md
 recursive-include adapters/postgres *.toml *.md *.py LICENSE NOTICE MANIFEST.in
-global-exclude *.local.yml *.local.yaml
-
-include tests/test_revision_review_blueprint.py
-
-include tests/test_workflow_rules_admission.py tests/test_workflow_rules_execution.py tests/test_workflow_rules_recovery.py tests/test_workflow_enforcement_blueprint.py
-include tests/test_workflow_factory.py tests/test_transport.py
+global-exclude *.local.yml *.local.yaml __pycache__ *.py[cod] .DS_Store

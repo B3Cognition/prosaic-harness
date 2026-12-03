@@ -174,32 +174,45 @@ checks and larger incident-review examples. State format is
 version 2; existing 0.1 runs must start afresh. See
 [hardening setup and contracts](docs/hardening.md).
 
-## First run
+## Documentation and examples for your installed version
 
-Install Git and Python 3.11+ before starting. Use an explicit Python
-environment so another application's older runtime cannot be picked up by accident.
+Wheels include the README, changelog, guides, and examples under `share/doc/b3-prosaic-harness/`
+in the installation prefix. Run `python -m pip show --files b3-prosaic-harness` to locate
+them from the package's installation record. Copy the `examples/` directory to a writable
+location before editing configurations or running examples.
+
+The source distribution for the same version also includes the test sources and their
+fixtures. Use the version reported by `pip show` in place of `VERSION`.
 
 ```sh
-git clone https://github.com/B3Cognition/prosaic-harness.git
-cd prosaic-harness
-git checkout v0.9.16
+python -m pip download --no-deps --no-binary=:all: 'b3-prosaic-harness==VERSION'
+```
+
+See the [GitHub releases](https://github.com/B3Cognition/prosaic-harness/releases) for tagged source and release notes.
+
+## First run
+
+Use Python 3.11+ and start in a new working directory. Install Harness and copy
+the examples from the wheel into that directory.
+
+```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install 'b3-prosaic-harness==0.9.16' 'b3-prosaic-runtime==0.9.21'
+.venv/bin/python -m pip install b3-prosaic-harness
+prefix=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("data"))')
+cp -R "$prefix/share/doc/b3-prosaic-harness/examples" ./examples
 
 export PATH="$PWD/.venv/bin:$PATH"
 prosaic --help
 .venv/bin/prosaic-harness --help
 ```
 
-ALWAYS use a fresh clone/environment for migration; NEVER reuse an environment
-containing legacy distributions. In a future terminal, return to the repository and add its `.venv/bin` to PATH
-again. Node.js and npm are not required. Current dependency metadata selects
+ALWAYS use a fresh environment for migration; NEVER reuse an environment
+containing legacy distributions. In a future terminal, return to the working
+directory and add its `.venv/bin` to PATH again. Current dependency metadata selects
 `b3-prosaic-runtime>=0.9.25,<0.10`, `b3-prosaic>=0.5.0,<0.6`, PyYAML, jsonschema and referencing.
 Published packages resolve through PyPI. Reproducible deployments should use
 checksum-pinned complete manifests, such as the Integration Lab's separate
 [reasoning lane](https://github.com/B3Cognition/prosaic-integration-lab/blob/main/docs/reasoning-effort.md).
-No sibling checkout or manual Prosaic installation is needed. Older Harness
-tags retain their historical installation docs.
 
 ### Configure an endpoint
 
@@ -458,7 +471,7 @@ receipts and checkpoint identity without executing the workflow. It is a private
 host API for deterministic reconstruction of stateful adapters, not permission to
 replay model calls or tool effects. Conversation structured choices, terminal
 attachment release and exact decision recovery are documented in
-[conversations](docs/conversations.md#structured-choices-and-attachment-lifecycle-unreleased).
+[conversations](docs/conversations.md#structured-choices-and-attachment-lifecycle).
 
 See [execution correlation and graceful drain](docs/execution-lifecycle.md) for the host shutdown contract.
 

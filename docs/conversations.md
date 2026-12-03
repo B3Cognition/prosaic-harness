@@ -39,11 +39,10 @@ only. Provider usage remains accounting evidence and Lago handles submitted
 billing events separately. Run installed qualification with
 `python -I scripts/conversation_smoke.py --context-assembly`.
 
-Ordered conversation sessions were introduced in Harness **0.8.0**, using
-Runtime **0.9.x** for stateless model turns. Current published versions are
-Harness **0.9.11**, Runtime **0.9.16** and optional PostgreSQL store **0.4.1**.
-The store supplies shared workflow/session persistence; deployment readiness
-still requires the operator's database and durability checks.
+Harness **0.8.0** introduced ordered conversation sessions using Runtime
+**0.9.x** for stateless model turns. The optional PostgreSQL store supplies
+shared workflow and session persistence. See the [release notes](releases.md)
+for SDK and store compatibility.
 
 An ordinary conversation needs an approved agent, private host bindings and a
 session store. It needs no workflow graph or filesystem workspace. Attach an
@@ -51,21 +50,29 @@ existing admitted workflow only when the application needs its pauses and
 validation. Agent Markdown stays the existing `subagent` kind; Python imports
 and distribution names stay in the `b3-prosaic` family.
 
+Use `Conversation` when Harness should own ordered history, interaction
+references, revision checks, and recovery. If your application already owns
+conversation history and only needs a durable workflow pause, use
+`Harness.run()` and `Harness.resume()` with the pause's admitted human response.
+Attach the workflow through `Conversation.attach_workflow()` when Harness
+should own both the conversation and the handoff. The
+[custom-tool example](../examples/README.md#host-registered-custom-tools)
+shows the workflow-only path with deterministic validation and a human pause.
+
 <a id="install-the-compatible-candidate-train"></a>
 
 ## Install the compatible published train
 
-Use a fresh environment. Core is **0.5.0**. Harness depends on
-`b3-prosaic-runtime>=0.9.14,<0.10`; its optional adapter depends on
-`b3-prosaic-harness>=0.9,<0.10`.
+Use a fresh environment and install the Harness version selected for your
+application. Its declared dependencies select compatible Core and Runtime
+versions. Pin your resolved versions to reproduce the environment.
 
 ```sh
 python3 -m venv .venv-chat
-.venv-chat/bin/python -m pip install \
-  'b3-prosaic-harness==0.9.11' 'b3-prosaic-runtime==0.9.16'
+.venv-chat/bin/python -m pip install b3-prosaic-harness
 .venv-chat/bin/python -m pip check
 # Add this only for shared durable sessions:
-.venv-chat/bin/python -m pip install 'b3-prosaic-harness-postgres==0.4.1'
+.venv-chat/bin/python -m pip install b3-prosaic-harness-postgres
 ```
 
 Do not mix legacy `prosaic-*` distributions with `b3-prosaic-*` distributions in
@@ -466,6 +473,7 @@ are recorded separately. Existing workflow formats, saved runs and CLI behavior
 retain their compatibility contracts.
 
 <a id="structured-choices-and-attachment-lifecycle-unreleased"></a>
+<a id="structured-choices-and-attachment-lifecycle"></a>
 
 ## Structured choices and attachment lifecycle (available since 0.8.2)
 
