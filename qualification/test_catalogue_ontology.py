@@ -3,6 +3,7 @@ from copy import deepcopy
 from importlib import metadata
 import json
 from pathlib import Path
+import tomllib
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -61,7 +62,9 @@ def _graph():
 
 
 def test_exact_installed_ontology_sdk():
-    expected = [('b3-prosaic', '0.5.1', prosaic), ('b3-prosaic-harness', '0.9.22', harness),
+    project = Path(__file__).resolve().parents[1] / 'pyproject.toml'
+    harness_version = tomllib.loads(project.read_text(encoding='utf-8'))['project']['version']
+    expected = [('b3-prosaic', '0.5.1', prosaic), ('b3-prosaic-harness', harness_version, harness),
                 ('b3-prosaic-runtime', '0.9.27', runtime)]
     for name, version, module in expected:
         distribution = metadata.distribution(name)
