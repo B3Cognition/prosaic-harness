@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "b3-prosaic-harness"
-version = "0.9.22"
+version = "0.9.23"
 description = "Small durable workflows and validation around neutral Prosaic agents"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -19,6 +19,11 @@ dependencies = [
   "referencing>=0.28.4",
 ]
 
+[project.urls]
+Repository = "https://github.com/B3Cognition/prosaic-harness"
+Issues = "https://github.com/B3Cognition/prosaic-harness/issues"
+Changelog = "https://github.com/B3Cognition/prosaic-harness/releases"
+
 [project.optional-dependencies]
 test = ["pytest>=8", "build>=1", "setuptools>=77", "wheel", "packaging"]
 
@@ -27,6 +32,93 @@ prosaic-harness = "prosaic_harness.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.data-files]
+"share/doc/b3-prosaic-harness" = ["README.md", "CHANGELOG.md"]
+"share/doc/b3-prosaic-harness/adapters/postgres" = ["adapters/postgres/README.md"]
+"share/doc/b3-prosaic-harness/docs" = ["docs/*.md"]
+"share/doc/b3-prosaic-harness/docs/decisions" = ["docs/decisions/*.md"]
+"share/doc/b3-prosaic-harness/docs/release-history" = ["docs/release-history/*.md"]
+"share/doc/b3-prosaic-harness/docs/verification" = ["docs/verification/*.md", "docs/verification/*.json"]
+"share/doc/b3-prosaic-harness/examples/.prosaic/subagents" = ["examples/.prosaic/subagents/*.md"]
+"share/doc/b3-prosaic-harness/examples/.prosaic/tools" = ["examples/.prosaic/tools/analyze-spec.yml"]
+"share/doc/b3-prosaic-harness/examples" = [
+    "examples/README.md",
+    "examples/catalog-checks.py",
+    "examples/catalog-tool.yml",
+    "examples/catalog.json",
+    "examples/catalog_tools.py",
+    "examples/checks.py",
+    "examples/cli-tool-input.json",
+    "examples/cli-tool-sandboxed.yml",
+    "examples/cli-tool.yml",
+    "examples/cli-tools-runtime.yml",
+    "examples/cli-tools-sandboxed-runtime.yml",
+    "examples/custom-tools-runtime.yml",
+    "examples/evaluate_evidence.py",
+    "examples/evaluate_reviewer.py",
+    "examples/incident-preloaded-review.yml",
+    "examples/incident-staged-review.yml",
+    "examples/preloaded-evidence.yml",
+    "examples/read-only.yml",
+    "examples/read-request.json",
+    "examples/request.json",
+    "examples/review.yml",
+    "examples/run_custom_tool.py",
+    "examples/run_workflow.py",
+    "examples/runtime.yml",
+    "examples/single.yml",
+    "examples/staged-read.yml",
+    "examples/tokenproxy-preloaded-evidence.yml",
+    "examples/tokenproxy-read-only.yml",
+    "examples/tokenproxy-review.yml",
+    "examples/tokenproxy-single.yml",
+    "examples/tokenproxy-staged-read.yml",
+    "examples/tokenproxy.yml",
+    "examples/tool-acquisition.md",
+]
+"share/doc/b3-prosaic-harness/examples/context-packs/.prosaic/subagents" = ["examples/context-packs/.prosaic/subagents/*.md"]
+"share/doc/b3-prosaic-harness/examples/context-packs" = [
+    "examples/context-packs/constraints.md",
+    "examples/context-packs/requirements.md",
+    "examples/context-packs/result.json",
+    "examples/context-packs/run.py",
+    "examples/context-packs/runtime.example.yml",
+    "examples/context-packs/workflow.yml",
+]
+"share/doc/b3-prosaic-harness/examples/evidence/incident" = ["examples/evidence/incident/*.md"]
+"share/doc/b3-prosaic-harness/examples/evidence" = ["examples/evidence/*.md"]
+"share/doc/b3-prosaic-harness/examples/postgres" = [
+    "examples/postgres/README.md",
+    "examples/postgres/pause.yml",
+    "examples/postgres/run_workflow.py",
+    "examples/postgres/runtime.yml",
+    "examples/postgres/synthetic.yml",
+]
+"share/doc/b3-prosaic-harness/examples/postgres/schemas" = ["examples/postgres/schemas/*.json"]
+"share/doc/b3-prosaic-harness/examples/postgres/subagents" = ["examples/postgres/subagents/*.md"]
+"share/doc/b3-prosaic-harness/examples/revision-review/.prosaic/subagents" = ["examples/revision-review/.prosaic/subagents/*.md"]
+"share/doc/b3-prosaic-harness/examples/revision-review" = [
+    "examples/revision-review/README.md",
+    "examples/revision-review/checks.py",
+    "examples/revision-review/request.json",
+    "examples/revision-review/run.py",
+    "examples/revision-review/runtime.yml",
+    "examples/revision-review/workflow.yml",
+]
+"share/doc/b3-prosaic-harness/examples/revision-review/schemas" = ["examples/revision-review/schemas/*.json"]
+"share/doc/b3-prosaic-harness/examples/schemas" = ["examples/schemas/*.json"]
+"share/doc/b3-prosaic-harness/examples/workflow-enforcement/.prosaic/subagents" = ["examples/workflow-enforcement/.prosaic/subagents/*.md"]
+"share/doc/b3-prosaic-harness/examples/workflow-enforcement" = [
+    "examples/workflow-enforcement/README.md",
+    "examples/workflow-enforcement/checks.py",
+    "examples/workflow-enforcement/host.py",
+    "examples/workflow-enforcement/request.json",
+    "examples/workflow-enforcement/run.py",
+    "examples/workflow-enforcement/runtime.yml",
+    "examples/workflow-enforcement/workflow.yml",
+]
+"share/doc/b3-prosaic-harness/examples/workflow-enforcement/schemas" = ["examples/workflow-enforcement/schemas/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

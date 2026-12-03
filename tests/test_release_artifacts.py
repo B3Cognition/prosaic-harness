@@ -43,6 +43,8 @@ license-files = ["LICENSE", "NOTICE"]
 test = ["pytest>=8; python_version >= '3.11'"]
 [tool.setuptools.packages.find]
 where = ["src"]
+[tool.setuptools.data-files]
+"share/doc/b3-release-fixture/docs" = ["docs/*.md"]
 ''',
         'src/release_fixture/__init__.py': "__version__ = '1.0.0'\n",
         'LICENSE': 'Synthetic license fixture\n',
@@ -131,7 +133,8 @@ def test_archive_links_fail_closed(release_tool, kind):
         release_tool.tar_contents(buffer.getvalue())
 
 
-@pytest.mark.parametrize('change', ['metadata', 'payload', 'unexpected', 'license', 'version'])
+@pytest.mark.parametrize('change', ['metadata', 'payload', 'unexpected', 'license', 'version',
+                                  'reference_changed', 'reference_missing', 'reference_extra'])
 def test_wheel_audit_rejects_mutation(release_tool, built_release, change):
     output, _ = built_release
     wheel = next((output / 'artifacts').glob('*.whl'))
@@ -146,12 +149,19 @@ def test_wheel_audit_rejects_mutation(release_tool, built_release, change):
         entries['unexpected.py'] = b'print("foreign payload")\n'
     elif change == 'license':
         del entries[next(name for name in entries if name.endswith('/licenses/LICENSE'))]
+    elif change == 'reference_changed':
+        entries['b3_release_fixture-1.0.0.data/data/share/doc/b3-release-fixture/docs/public.md'] = b'changed'
+    elif change == 'reference_missing':
+        del entries['b3_release_fixture-1.0.0.data/data/share/doc/b3-release-fixture/docs/public.md']
+    elif change == 'reference_extra':
+        entries['b3_release_fixture-1.0.0.data/data/share/doc/b3-release-fixture/docs/extra.md'] = b'extra'
     else:
         entries['release_fixture/__init__.py'] = b"__version__ = '8.0.0'\n"
     with zipfile.ZipFile(wheel, 'w') as archive:
         for name, content in entries.items():
             archive.writestr(name, content)
-    with pytest.raises(release_tool.ReleaseError):
+    match = 'wheel reference files differ' if change.startswith('reference_') else None
+    with pytest.raises(release_tool.ReleaseError, match=match):
         release_tool.audit_artifacts(output / 'source', output / 'artifacts',
                                      {'b3-release-fixture': '1.0.0'})
 
@@ -516,7 +526,7 @@ def test_index_selection_leaves_unselected_distributions_unpublished(release_too
 
 
 @pytest.mark.parametrize('distribution,prefix,version', [
-    ('b3-prosaic-harness', 'b3_prosaic_harness', '0.9.22'),
+    ('b3-prosaic-harness', 'b3_prosaic_harness', '0.9.23'),
     ('b3-prosaic-harness-postgres', 'b3_prosaic_harness_postgres', '0.4.6'),
 ])
 def test_sdk_publication_uploads_only_explicit_distribution(tmp_path, distribution, prefix, version):
@@ -533,7 +543,7 @@ def test_sdk_publication_uploads_only_explicit_distribution(tmp_path, distributi
     prepare = next(step['run'] for step in steps if step.get('name') == 'Prepare only distribution files for upload')
     artifacts = tmp_path/'release/artifacts'
     artifacts.mkdir(parents=True)
-    for name, value in [('b3_prosaic_harness','0.9.22'), ('b3_prosaic_harness_postgres','0.4.6')]:
+    for name, value in [('b3_prosaic_harness','0.9.23'), ('b3_prosaic_harness_postgres','0.4.6')]:
         for suffix in ('-py3-none-any.whl', '.tar.gz'):
             (artifacts/(name+'-'+value+suffix)).write_bytes(b'fixture')
     subprocess.run(['sh', '-e', '-c', prepare], cwd=tmp_path,
