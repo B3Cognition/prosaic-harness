@@ -20,6 +20,11 @@ def rule_endpoint(request):
             requests.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
             answer = replies.pop(0)
             if callable(answer): answer = answer(requests[-1])
+            if type(answer) is int:  # A synthetic provider failure with this HTTP status.
+                data = json.dumps({'error': {'message': 'synthetic failure'}}).encode()
+                self.send_response(answer); self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data)
+                return
             tool = answer if isinstance(answer, dict) else None
             if provider == 'anthropic':
                 body = {'id': 'fixture', 'type': 'message', 'role': 'assistant', 'model': 'synthetic',

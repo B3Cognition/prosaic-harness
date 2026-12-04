@@ -58,12 +58,12 @@ def metadata_bounds(frame,tool_bytes,*,recovery=None):
         node_bound=2048+_nodes(maximum_proof)+_nodes(maximum_rules)+_nodes(report)+registry_nodes+contract['max_citations']*8+_nodes(frozen['bindings']['toolContractV1'])+2*tool_nodes
     recovery_bytes = 0
     if recovery is not None:
-        from ..guarded_recovery import recovery_bound
+        from ..guarded_recovery import recovery_bound, recovery_nodes
         ids = maximum_rules['evaluated'] if maximum_rules else []
         recovery_bytes = recovery_bound(ids, recovery)
         if recovery_bytes:
             byte_bound += recovery_bytes
-            node_bound += 16 + 2 * len(ids)
+            node_bound += 16 + 2 * len(ids) + recovery_nodes(recovery)
     return byte_bound,node_bound,limits['max_metadata_bytes']+proof_bytes+recovery_bytes
 
 

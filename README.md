@@ -78,7 +78,7 @@ conversation and run caps wins; explicit tighter run caps stay intact. See
 policies from one value for new sessions.
 
 The `b3-prosaic-harness` 0.9.19 distribution selects
-`b3-prosaic-runtime>=0.9.25,<0.10` and directly requires `b3-prosaic>=0.5.0,<0.6`. The optional `b3-prosaic-harness-postgres`
+`b3-prosaic-runtime>=0.9.32,<0.10` and directly requires `b3-prosaic>=0.5.0,<0.6`. The optional `b3-prosaic-harness-postgres`
 **0.4.6** package supports shared workflow and conversation storage.
 Imports (`prosaic_harness`) and CLI commands (`prosaic-harness`) remain unchanged.
 Runtime **0.9.19** retains per-invocation headers, canonical `effort: none` and Gemma thinking controls.
@@ -212,7 +212,7 @@ prosaic --help
 ALWAYS use a fresh environment for migration; NEVER reuse an environment
 containing legacy distributions. In a future terminal, return to the working
 directory and add its `.venv/bin` to PATH again. Current dependency metadata selects
-`b3-prosaic-runtime>=0.9.25,<0.10`, `b3-prosaic>=0.5.0,<0.6`, PyYAML, jsonschema and referencing.
+`b3-prosaic-runtime>=0.9.32,<0.10`, `b3-prosaic>=0.5.0,<0.6`, PyYAML, jsonschema and referencing.
 Published packages resolve through PyPI. Reproducible deployments should use
 checksum-pinned complete manifests, such as the Integration Lab's separate
 [reasoning lane](https://github.com/B3Cognition/prosaic-integration-lab/blob/main/docs/reasoning-effort.md).

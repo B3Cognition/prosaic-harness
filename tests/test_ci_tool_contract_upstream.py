@@ -5,8 +5,8 @@ import yaml
 def test_harness_contract_ci_uses_exact_runtime_source():
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / '.github/workflows/tests.yml').read_text())
-    assert workflow['env']['RUNTIME_COMMIT'] == 'a8aac088bb07a705b4dee619945bc4c2921fd1a6'
-    assert 'b3_prosaic_runtime-0.9.25-py3-none-any.whl' in (root / 'scripts/ci_context_pack_upstream.py').read_text()
+    assert workflow['env']['RUNTIME_COMMIT'] == '4c92e33102a9e8ff05ac27f6df69650797dc9776'
+    assert 'b3_prosaic_runtime-0.9.32-py3-none-any.whl' in (root / 'scripts/ci_context_pack_upstream.py').read_text()
     assert 'b3_prosaic_runtime-0.9.19-py3-none-any.whl' not in (root / '.github/workflows/tests.yml').read_text()
 
 

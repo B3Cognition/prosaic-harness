@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Bind Runtime's `provider_retries` (0 to 3, default 0) and `close_at_round_limit` (default false) like
+  `rule_retries`. `WorkflowBindings`, `Workflow.load` and `ConversationBindings` accept them. Non-default values enter
+  workflow, bundle and conversation identity, and an injected `ProsaicRuntime` must agree. Defaults keep existing
+  identities.
+- Recovery receipts become version 2 only when a provider request was re-sent or a closing request was sent, adding
+  `providerRetriesUsed`, `providerRetryCauses` and `closedAtRoundLimit`. Other receipts are unchanged.
+- Under a token budget, a rejected request leaves usage incomplete, so the step ends as `usage_unknown`.
+- Require Runtime 0.9.32.
+- See [provider recovery](docs/provider-recovery.md).
+
 ## 0.9.23
 
 - Opt-in `schema_feedback: declared_paths` on agent steps, in YAML and native workflows, names object keys declared in

@@ -283,10 +283,11 @@ class ConversationBindings:
                  interpretation_policy=None, interpretation_schema=None, workflows=None,
                  context_policy=None, interpretation_context_policy=None, token_counters=None,
                  guards=(), rule_project=None, rule_project_identity=None,context_packs=None,tool_contracts=None,sub_agents=None,
-                 rule_retries=1, correct_malformed_tool_calls=False):
+                 rule_retries=1, correct_malformed_tool_calls=False,
+                 provider_retries=0, close_at_round_limit=False):
         try:
             reference(version)
-            recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls)
+            recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
             from .tool_contracts import ToolContracts, conversation_material
             if tool_contracts is not None:
                 if type(tool_contracts) is not ToolContracts: raise ConversationError('bindingMismatch')

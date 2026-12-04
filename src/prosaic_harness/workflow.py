@@ -147,12 +147,14 @@ class Workflow:
     def load(cls, path, *, executable='prosaic', custom_tools=None, allowed_direct_tools=frozenset(), guards=(),
              context_packs=None,feedback_catalog=None,repeatable_validators=None,tool_contracts=None,parallel_tools=None,
              operation_namespace=None,tool_journal=None,sub_agents=None,
-             rule_retries=1, correct_malformed_tool_calls=False):
+             rule_retries=1, correct_malformed_tool_calls=False,
+             provider_retries=0, close_at_round_limit=False):
         try:
             return cls._load(path, executable=executable, custom_tools=custom_tools, allowed_direct_tools=allowed_direct_tools, guards=guards,
                 context_packs=context_packs,feedback_catalog=feedback_catalog,repeatable_validators=repeatable_validators,tool_contracts=tool_contracts,parallel_tools=parallel_tools,
                 operation_namespace=operation_namespace,tool_journal=tool_journal,sub_agents=sub_agents,
-                rule_retries=rule_retries,correct_malformed_tool_calls=correct_malformed_tool_calls)
+                rule_retries=rule_retries,correct_malformed_tool_calls=correct_malformed_tool_calls,
+                provider_retries=provider_retries,close_at_round_limit=close_at_round_limit)
         except WorkflowAdmissionError as exc:
             if exc.code == 'invalid_schema':
                 raise ValueError('invalid workflow definition: schema must be valid and support internal references only') from None
@@ -164,7 +166,8 @@ class Workflow:
     def _load(cls, path, *, executable, custom_tools, allowed_direct_tools, guards,
               context_packs=None,feedback_catalog=None,repeatable_validators=None,tool_contracts=None,parallel_tools=None,
              operation_namespace=None,tool_journal=None,sub_agents=None,
-             rule_retries=1, correct_malformed_tool_calls=False):
+             rule_retries=1, correct_malformed_tool_calls=False,
+             provider_retries=0, close_at_round_limit=False):
         path = Path(path).resolve()
         if path.suffix not in {'.yml', '.yaml'}:
             raise ValueError('workflow must use YAML/YML')
@@ -205,7 +208,7 @@ class Workflow:
             registry = sub_agents.bind_tools(registry)
         # Preserve compatibility with the released Runtime for no-custom flows.
         from .guarded_recovery import RecoveryOptions
-        recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls)
+        recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
         adapter = ProsaicRuntime(config, **({"custom_tools": registry} if registry else {}),
                                  **recovery.runtime_options())
         registered = dict(getattr(adapter, 'tool_descriptors', {}))
