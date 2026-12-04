@@ -19,7 +19,7 @@ from .schema_validation import admit_schema
 from .session_codec import encode, owned, digest, reference
 from .validation import Validator
 from .conversation_rules import registrations, descriptors, receipt_bound, source_options
-from .guarded_recovery import RecoveryOptions
+from .guarded_recovery import RecoveryOptions, check_budgeted_retries
 
 _ADMITTED = object()
 
@@ -288,6 +288,7 @@ class ConversationBindings:
         try:
             reference(version)
             recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
+            check_budgeted_retries(recovery, runtime_cap=getattr(run_policy, 'max_reported_tokens', None) is not None)
             from .tool_contracts import ToolContracts, conversation_material
             if tool_contracts is not None:
                 if type(tool_contracts) is not ToolContracts: raise ConversationError('bindingMismatch')

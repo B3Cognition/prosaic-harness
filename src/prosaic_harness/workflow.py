@@ -207,8 +207,9 @@ class Workflow:
                 raise ValueError('invalid delegation registration')
             registry = sub_agents.bind_tools(registry)
         # Preserve compatibility with the released Runtime for no-custom flows.
-        from .guarded_recovery import RecoveryOptions
+        from .guarded_recovery import RecoveryOptions, check_budgeted_retries
         recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
+        check_budgeted_retries(recovery, harness_cap='max_tokens' in limits)
         adapter = ProsaicRuntime(config, **({"custom_tools": registry} if registry else {}),
                                  **recovery.runtime_options())
         registered = dict(getattr(adapter, 'tool_descriptors', {}))

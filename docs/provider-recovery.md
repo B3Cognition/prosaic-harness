@@ -52,11 +52,20 @@ accepts that code.
 
 ## Token budgets
 
-A rejected request reports no token usage, so the invocation's usage becomes incomplete:
+A provider rejection reports no token usage. Runtime counts a re-sent rejection as zero tokens only when the
+provider never bills it: HTTP 429 or 529, or a connection refused before sending. Runtimes that do this list
+`provider_retry_unbilled_usage_v1` in `ProsaicRuntime.capabilities`. Every other failed attempt has unknown usage,
+and a token budget stops the turn on unknown usage. So Harness admits `provider_retries` only where a budget cannot
+make the re-send useless:
 
-- Workflows built with `WorkflowFactory` always give Runtime a reported-token budget. Runtime ends the invocation as
-  `usage_unknown` before it can re-send, so `provider_retries` has no effect in those steps.
-- A YAML workflow with `max_tokens` re-sends, but its own token check then blocks the step as `usage_unknown`.
-- YAML workflows without `max_tokens`, and conversations without a reported-token budget, re-send as described above.
+- **Workflows built with `WorkflowFactory`** always give Runtime a reported-token budget. They need a Runtime with
+  `provider_retry_unbilled_usage_v1`; otherwise `WorkflowBindings` refuses the option. With it, a re-sent 429 or 529
+  stays within the budget. A 503, which a gateway can return after its upstream billed the request, is not re-sent
+  under the budget, and the step ends as `usage_unknown`.
+- **Conversations** whose `run_policy` sets `max_reported_tokens` need the same Runtime support, or
+  `ConversationBindings` refuses the option. Without a token budget, Runtime re-sends as described above.
+- **YAML workflows with `max_tokens`** refuse the option. Harness checks that budget after the turn, so it cannot
+  keep Runtime from paying for a re-send with unknown usage and then blocking the step. YAML workflows without
+  `max_tokens` accept it.
 
-`tests/test_provider_recovery.py` pins this behaviour, so a Runtime change to how rejected requests count is noticed.
+`close_at_round_limit` has no such restriction: the closing request reports its own usage.

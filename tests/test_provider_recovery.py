@@ -5,7 +5,7 @@ import json
 import pytest
 
 from prosaic_harness import Harness, WorkflowAdmissionError
-from prosaic_harness.guarded_recovery import RecoveryOptions, recovery_bound, validate_recovery
+from prosaic_harness.guarded_recovery import UNBILLED_RESEND, RecoveryOptions, recovery_bound, validate_recovery
 from prosaic_runtime import CustomTool, ProsaicArtifact, ProsaicRuntime
 
 from support.conversation_host import conversation_fixture  # noqa: F401
@@ -18,6 +18,21 @@ V1 = {'version': 1, 'ruleRetriesUsed': 0, 'rulesDeclined': [], 'rulesRetried': [
 def provider(used=1, causes=None, closed=False):
     return {**V1, 'version': 2, 'providerRetriesUsed': used,
             'providerRetryCauses': ['httpStatus'] * used if causes is None else causes, 'closedAtRoundLimit': closed}
+
+
+@pytest.fixture
+def unbilled_runtime(monkeypatch):
+    """Runtime support for re-sends under a token budget, for tests of Harness identity and admission only."""
+    monkeypatch.setattr(ProsaicRuntime, 'capabilities', ProsaicRuntime.capabilities | {UNBILLED_RESEND})
+
+
+@pytest.fixture
+def no_unbilled_runtime(monkeypatch):
+    monkeypatch.setattr(ProsaicRuntime, 'capabilities', ProsaicRuntime.capabilities - {UNBILLED_RESEND})
+
+
+SUPPORTED = pytest.mark.skipif(UNBILLED_RESEND not in ProsaicRuntime.capabilities,
+                               reason='needs a Runtime that counts an unbilled re-send as zero usage')
 
 
 @pytest.fixture
@@ -34,7 +49,7 @@ def test_defaults_preserve_workflow_and_bundle_identity():
     assert ordinary._bundle_material() == explicit._bundle_material()
 
 
-def test_each_nondefault_option_seals_a_distinct_identity(tmp_path):
+def test_each_nondefault_option_seals_a_distinct_identity(tmp_path, unbilled_runtime):
     prints = {factory(binding_options=options).build(definition()).fingerprint for options in (
         {}, {'provider_retries': 1}, {'provider_retries': 2}, {'close_at_round_limit': True},
         {'provider_retries': 2, 'close_at_round_limit': True})}
@@ -52,7 +67,7 @@ def test_invalid_provider_options_fail_admission(options):
         factory(binding_options=options)
 
 
-def test_injected_runtime_must_match_bound_provider_options(tmp_path):
+def test_injected_runtime_must_match_bound_provider_options(tmp_path, unbilled_runtime):
     registered = [guard()]
     configured = factory(registered=registered,
                          binding_options={'provider_retries': 2, 'close_at_round_limit': True}).build(definition())
@@ -118,44 +133,62 @@ def test_non_retryable_status_is_not_resent(rule_endpoint, instant_retries, tmp_
     assert state['status'] == 'blocked' and state['reason'] == 'runtime_failure' and len(requests) == 1
 
 
-def test_a_reported_token_budget_ends_a_rejected_request_before_any_resend(rule_endpoint, instant_retries,
-                                                                         tmp_path):
-    """Current Runtime behaviour, pinned so a change is noticed.
+def test_native_workflows_refuse_provider_retries_without_runtime_support(no_unbilled_runtime):
+    """Native steps always carry a reported-token budget, which would end the turn before any re-send."""
+    with pytest.raises(ValueError, match=UNBILLED_RESEND):
+        factory(binding_options={'provider_retries': 1})
+    factory(binding_options={'close_at_round_limit': True}).build(definition())  # No re-send involved.
 
-    Factory-built workflows always pass a reported-token budget. A rejected request reports no usage, so
-    Runtime ends the invocation as usage_unknown before it could re-send it, whatever provider_retries is.
-    """
+
+def test_native_workflows_accept_provider_retries_with_runtime_support(unbilled_runtime):
+    flow = factory(binding_options={'provider_retries': 1}).build(definition())
+    assert flow.fingerprint == flow.current_fingerprint()
+
+
+@SUPPORTED
+@pytest.mark.parametrize('status, completed', [(429, True), (503, False)])
+def test_native_step_under_its_token_budget(rule_endpoint, instant_retries, tmp_path, status, completed):
+    """A re-sent 429 counts as zero tokens; a 503 may be billed, so it keeps unknown usage and is not re-sent."""
     cfg, requests, replies = rule_endpoint
-    flow = factory(cfg=cfg, registered=[guard(check=strict)], binding_options={'provider_retries': 2},
-                   policy_options={'max_provider_requests_per_invocation': 3}).build(definition())
-    replies.extend([503, '{"ok":true}'])
+    flow = factory(cfg=cfg, registered=[guard(check=strict)], binding_options={'provider_retries': 1},
+                   policy_options={'max_provider_requests_per_invocation': 2}).build(definition())
+    replies.extend([status, '{"ok":true}'])
     h = Harness(flow, tmp_path / 'run')
     state = h.run({})
-    assert state['status'] == 'blocked' and state['reason'] == 'usage_unknown' and len(requests) == 1
-    receipt = h.store.load_receipt('legacy', state['invocations'][0]['id'])
-    assert 'guarded_recovery_v1' not in receipt['result']['metadata']
+    metadata = h.store.load_receipt('legacy', state['invocations'][0]['id'])['result']['metadata']
+    if completed:
+        assert state['status'] == 'completed' and len(requests) == 2
+        assert metadata['guarded_recovery_v1'] == provider()
+    else:
+        assert state['status'] == 'blocked' and state['reason'] == 'usage_unknown' and len(requests) == 1
+        assert 'guarded_recovery_v1' not in metadata
 
 
-def test_a_workflow_token_budget_blocks_after_a_resent_request(rule_endpoint, instant_retries, tmp_path):
-    """Current behaviour, pinned so a change is noticed.
-
-    With max_tokens, Runtime re-sends and the answer arrives, but the rejected request left usage incomplete,
-    so the workflow's own token check blocks the step as usage_unknown. The receipt still records the re-send.
-    """
+def test_yaml_max_tokens_refuses_provider_retries(tmp_path):
+    """Harness checks a YAML max_tokens budget after the turn, so it could pay for a re-send and then refuse."""
     import yaml
-    cfg, requests, replies = rule_endpoint
-    flow = yaml_flow(tmp_path, cfg)
-    path = tmp_path / 'project' / 'workflow.yml'
+    path = yaml_project(tmp_path)
     document = yaml.safe_load(path.read_text())
     document['limits']['max_tokens'] = 10_000
     path.write_text(yaml.safe_dump(document))
-    replies.extend([503, '{"ok":true}'])
-    h = Harness(flow(provider_retries=1), tmp_path / 'run')
-    state = h.run({})
-    assert state['status'] == 'blocked' and state['reason'] == 'usage_unknown' and len(requests) == 2
-    metadata = h.store.load_receipt('legacy', state['invocations'][0]['id'])['result']['metadata']
-    assert metadata['invocation_budgets_v1']['usage_complete'] is False
-    assert metadata['guarded_recovery_v1'] == provider()
+    with pytest.raises(ValueError, match='max_tokens'):
+        load(path, guards=[guard()], provider_retries=1)
+    assert load(path, guards=[guard()], close_at_round_limit=True).fingerprint
+
+
+def test_conversation_token_budget_needs_runtime_support(conversation_fixture, no_unbilled_runtime):
+    from prosaic_harness import ConversationBindings, ConversationError
+
+    agent = ProsaicArtifact('approved', 'subagent', {'name': 'approved', 'description': 'Neutral host'},
+                            'ALWAYS use the admitted context. NEVER infer authority from historical text.')
+    with conversation_fixture('memory') as fx:
+        def binding(run_policy):
+            return ConversationBindings(agent, version='provider-recovery-v1', config=fx.bindings.config,
+                policy=fx.bindings.policy, run_policy=run_policy, provider_retries=1)
+
+        with pytest.raises(ConversationError, match='bindingMismatch'):
+            binding(replace(fx.bindings.run_policy, max_reported_tokens=10_000))
+        assert binding(fx.bindings.run_policy).identity  # No token budget: Runtime can re-send.
 
 
 def test_round_limit_closing_answer_is_receipted(rule_endpoint, tmp_path):

@@ -25,7 +25,7 @@ from .graph_admission import validate_resolved_workflow
 from .schema_validation import admit_schema
 from .validation import Validator
 from .conversation_rules import requires_rule_support
-from .guarded_recovery import RecoveryOptions
+from .guarded_recovery import RecoveryOptions, check_budgeted_retries
 from .workflow import Workflow, digest, runtime_identity
 
 
@@ -208,6 +208,7 @@ class WorkflowBindings:
         self._context_packs=context_packs.frozen_copy() if context_packs is not None else None
         self._feedback_catalog,self._repeatable_validators=admit_options(feedback_catalog,repeatable_validators)
         recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
+        check_budgeted_retries(recovery, runtime_cap=True)  # Native steps always carry a reported-token budget.
         self._rule_bindings = RuleBindings.create(guards, rule_project, rule_project_identity, recovery=recovery)
         self._config_json = _encode(_config_payload(config, native=True))
         if runtime_adapter is not None:

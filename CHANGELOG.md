@@ -8,7 +8,9 @@
   identities.
 - Recovery receipts become version 2 only when a provider request was re-sent or a closing request was sent, adding
   `providerRetriesUsed`, `providerRetryCauses` and `closedAtRoundLimit`. Other receipts are unchanged.
-- Under a token budget, a rejected request leaves usage incomplete, so the step ends as `usage_unknown`.
+- Admit `provider_retries` only where a token budget cannot make a re-send useless. Under a Runtime token budget
+  (every `WorkflowFactory` step, or a conversation `run_policy` with `max_reported_tokens`), it needs a Runtime
+  that lists `provider_retry_unbilled_usage_v1`. YAML workflows with `max_tokens` refuse it.
 - Require Runtime 0.9.32.
 - See [provider recovery](docs/provider-recovery.md).
 

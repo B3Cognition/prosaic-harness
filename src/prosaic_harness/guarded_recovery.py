@@ -52,6 +52,22 @@ class RecoveryOptions:
         raise ValueError('workflow recovery options mismatch')
 
 
+# Runtime counts a re-sent HTTP 429 or 529, or refused connection, as zero reported tokens, so a token cap admits it.
+UNBILLED_RESEND = 'provider_retry_unbilled_usage_v1'
+
+
+def check_budgeted_retries(options, *, runtime_cap=False, harness_cap=False):
+    """Refuse provider re-sends that a token budget would stop, or pay for and then refuse."""
+    if not options.provider_retries:
+        return
+    if harness_cap:
+        # Harness checks a YAML max_tokens budget after the turn, so it cannot keep Runtime from paying for a
+        # re-sent request whose usage is unknown and then refusing the step.
+        raise ValueError('provider_retries cannot be combined with a workflow max_tokens budget')
+    if runtime_cap and UNBILLED_RESEND not in ProsaicRuntime.capabilities:
+        raise ValueError('provider_retries under a token budget needs a Runtime with ' + UNBILLED_RESEND)
+
+
 CORRECTIONS = frozenset({
     'batchShape', 'terminalBatch', 'callShape', 'callIdentity',
     'functionShape', 'toolNotGranted', 'argumentsMalformed', 'argumentsTooLarge', 'argumentsSchema',
