@@ -15,10 +15,10 @@ from release_artifacts import (ReleaseError, digest, require_qualification, tar_
 
 CORE = 'b3_prosaic-0.5.1'
 HARNESS = 'b3_prosaic_harness-0.9.23'
-RUNTIME = 'b3_prosaic_runtime-0.9.27-py3-none-any.whl'
-RUNTIME_SHA = '7889545eeaef8a92e08fc5669d07b72c33fdea7c191158a0d150e9798a0bf5df'
-RUNTIME_SOURCE = '9b7a285acd50a18a992c5ebb6bef409cb5a40345'
-RUNTIME_RUN = '44887831725'
+RUNTIME = 'b3_prosaic_runtime-0.9.32-py3-none-any.whl'
+RUNTIME_SHA = 'ac77281b9b69c1eb02cba316bc36bbfaee39395d2a00542b057256e5523af084'
+RUNTIME_SOURCE = '4c92e33102a9e8ff05ac27f6df69650797dc9776'
+RUNTIME_RUN = '47207208052'
 RECEIPT = 'catalogue-ontology-compatibility.json'
 ORIGINS = ('wheel', 'sdist')
 CASES = sorted((
