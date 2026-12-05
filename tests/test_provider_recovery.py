@@ -281,6 +281,12 @@ def test_receipts_stay_within_host_policy_and_request_count():
         validate_recovery(provider(0, closed=True), None, options=options)
     with pytest.raises(ValueError):
         validate_recovery({**provider(1), 'ruleRetriesUsed': 1}, None, provider_attempts=1)
+    for attempts in (0, 1):  # A re-send or closing request follows the turn's first request.
+        for receipt in (provider(1), provider(0, closed=True)):
+            with pytest.raises(ValueError):
+                validate_recovery(receipt, None, provider_attempts=attempts)
+    # Version 1 receipts keep their original bound, so receipts already stored stay readable.
+    validate_recovery({**V1, 'ruleRetriesUsed': 1}, None, provider_attempts=1)
 
 
 @pytest.mark.parametrize('retries', [0, 1, 2, 3])

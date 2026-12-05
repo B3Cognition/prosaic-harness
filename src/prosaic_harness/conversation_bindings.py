@@ -526,6 +526,10 @@ class ConversationBindings:
     @property
     def token_counters(self):
         return self._token_counters
+    @property
+    def recovery(self):
+        """The bound recovery options; receipts read back under this binding must stay within them."""
+        return self._recovery
     def readmit(self):
         if 'conversation_turn_v1' not in ProsaicRuntime.capabilities:
             raise ConversationError('capabilityMissing')

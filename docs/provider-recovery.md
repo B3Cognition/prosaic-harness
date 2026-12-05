@@ -39,9 +39,23 @@ conversation receipts use `guardedRecoveryV1`.
 ```
 
 A cause is Runtime's `TurnFailure.cause` for the request it re-sent: `httpStatus` or `connectionRefused`. Status codes,
-bodies and headers are not stored. Harness checks that there is one cause per re-send, that the counts stay within the
-bound options, and that rule retries, corrections, re-sends and the closing request together do not exceed the
-recorded provider attempts. Readers of version 2 receipts need this release or later.
+bodies and headers are not stored.
+
+A re-send is receipted only when its request was dispatched. If the turn is cancelled, or otherwise ends, after Runtime
+decides to re-send but before the request leaves the host, the receipt does not count it. Harness takes the turn's
+recorded provider attempts as the evidence: a version 2 receipt never names more rule retries, corrections, re-sends
+and closing requests than the attempts after the first.
+
+Harness checks the same limits whenever it reads recovery evidence back:
+
+- there is one cause per re-send;
+- the counts stay within the bound options. A conversation controller checks a receipt against its own binding on
+  adoption and recovery, as well as when the receipt is written;
+- a version 2 receipt fits the recorded provider attempts. For workflows this is the step's `providerAttempts`
+  evidence or, for ordinary steps, `invocation_budgets_v1.provider_requests`. Version 1 receipts keep their original
+  bound, so receipts already stored stay readable.
+
+Readers of version 2 receipts need this release or later.
 
 ## What is not stored
 

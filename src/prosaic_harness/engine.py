@@ -1313,10 +1313,11 @@ class Harness:
             from .session_codec import owned
             metadata['workflow_rules_v1'] = owned(payload['metadata']['workflow_rules_v1'], maximum=262_144, nodes=4096)
         if type(payload.get('metadata')) is dict and 'guarded_recovery_v1' in payload['metadata']:
-            from .guarded_recovery import validate_recovery
+            from .guarded_recovery import attempts_of, validate_recovery
             try:
                 metadata['guarded_recovery_v1'] = validate_recovery(payload['metadata']['guarded_recovery_v1'],
-                    metadata.get('workflow_rules_v1', {}).get('rules'), options=self.workflow._rule_bindings.recovery)
+                    metadata.get('workflow_rules_v1', {}).get('rules'), options=self.workflow._rule_bindings.recovery,
+                    provider_attempts=attempts_of(payload['metadata']))
             except ValueError:
                 pass
         if self._admission and self._admission.policy.allowed_terminal_tools:

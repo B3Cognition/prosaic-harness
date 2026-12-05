@@ -133,19 +133,34 @@ def validate_recovery(value, rules, *, provider_attempts=None, options=None):
         raise ValueError('guarded recovery exceeds host policy')
     if value['rulesRetried'] and not retries:
         raise ValueError('guarded recovery retry IDs without a retry')
-    # Each rule retry, correction, provider re-send and closing request is a provider request of its own.
-    if provider_attempts is not None and retries + len(corrections) + provider + closed > provider_attempts:
+    # Each rule retry, correction, provider re-send and closing request is a provider request of its own, made after
+    # the turn's first request. Version 1 keeps its original bound, so receipts already stored stay readable.
+    if provider_attempts is not None and (type(provider_attempts) is not int or retries + len(corrections) + provider
+                                          + closed > provider_attempts - (value['version'] == 2)):
         raise ValueError('guarded recovery exceeds invocation attempts')
     return value
 
 
 def recovery_receipt(turn, rules):
+    attempts = turn.evidence.to_dict()['providerAttempts']
+    corrections = list(turn.tool_request_corrections)
+    causes = tuple(turn.provider_retry_causes)
+    # A re-send is receipted only once its request was dispatched. Runtime may name a re-send it then never sent,
+    # for example when the turn is cancelled during the wait; the turn's own request count is the evidence.
+    started = attempts - 1 - turn.rule_retries_used - len(corrections) - turn.closed_at_round_limit
+    causes = causes[:max(0, started)]
     value = _receipt(turn.rule_retries_used, list(turn.rules_declined),
-                     list(turn.rules_retried), list(turn.tool_request_corrections),
-                     tuple(turn.provider_retry_causes), turn.closed_at_round_limit)
+                     list(turn.rules_retried), corrections, causes, turn.closed_at_round_limit)
     if any(value[key] for key in value if key != 'version'):
-        return validate_recovery(value, rules, provider_attempts=turn.evidence.to_dict()['providerAttempts'])
+        return validate_recovery(value, rules, provider_attempts=attempts)
     return None
+
+
+def attempts_of(metadata):
+    """Provider requests a workflow result records, or None when it carries no such evidence."""
+    budget = metadata.get('invocation_budgets_v1') if type(metadata) is dict else None
+    count = budget.get('provider_requests') if type(budget) is dict else None
+    return count if type(count) is int and count >= 0 else None
 
 
 def with_recovery(turn, result, rules):
