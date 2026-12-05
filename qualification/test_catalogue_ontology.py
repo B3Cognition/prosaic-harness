@@ -65,7 +65,7 @@ def test_exact_installed_ontology_sdk():
     project = Path(__file__).resolve().parents[1] / 'pyproject.toml'
     harness_version = tomllib.loads(project.read_text(encoding='utf-8'))['project']['version']
     expected = [('b3-prosaic', '0.5.1', prosaic), ('b3-prosaic-harness', harness_version, harness),
-                ('b3-prosaic-runtime', '0.9.27', runtime)]
+                ('b3-prosaic-runtime', '0.9.32', runtime)]
     for name, version, module in expected:
         distribution = metadata.distribution(name)
         assert distribution.version == version

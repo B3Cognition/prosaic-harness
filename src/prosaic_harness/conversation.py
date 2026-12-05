@@ -507,7 +507,7 @@ class Conversation(ConversationWorkflow):
     def _adopt(self,snapshot,lease,packet,on_event):
         attempt=snapshot.state['attempts'][packet['invocationId']]
         interpreting=attempt['purpose']=='interpretation'
-        state=adopt_receipt(snapshot.state,packet,finalize=not interpreting)
+        state=adopt_receipt(snapshot.state,packet,finalize=not interpreting,options=self.bindings.recovery)
         snapshot=self._save(snapshot,state,lease)
         if interpreting: return self._after_interpretation(snapshot,lease,packet,on_event)
         self._phase(on_event,'turnCommitted',snapshot,packet['invocationId'])
@@ -630,7 +630,7 @@ class Conversation(ConversationWorkflow):
                     raise ConversationError('messageConflict')
                 packet=self.store.load_receipt(session_id,aid,scope=self.scope)
                 if packet is None: raise ConversationError('messageConflict')
-                receipt=match_receipt(state,packet)
+                receipt=match_receipt(state,packet,options=self.bindings.recovery)
                 evidence=receipt['evidence']
                 if (receipt['sha256']!=attempt['receiptIdentity'] or
                         len(encode(receipt))!=attempt['receiptBytes'] or

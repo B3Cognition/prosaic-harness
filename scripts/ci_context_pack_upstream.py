@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 CORE_SHA='e858a853595746c6930fbe062e84bd8ece1a366aa3b126f2fe11bfb7cb2ceb81'
-WHEELS=('b3_prosaic-0.5.0-py3-none-any.whl','b3_prosaic_runtime-0.9.25-py3-none-any.whl')
+WHEELS=('b3_prosaic-0.5.0-py3-none-any.whl','b3_prosaic_runtime-0.9.32-py3-none-any.whl')
 
 
 def verify_branch_upstream(wheels,receipt,expected_commit):
@@ -54,8 +54,8 @@ def main():
     if hashlib.sha256(core.read_bytes()).hexdigest()!=CORE_SHA:
         raise RuntimeError('Core witness bytes mismatch')
     subprocess.run([sys.executable, '-m', 'pip', 'download', '--no-deps', '--dest', str(wheels),
-        'https://files.pythonhosted.org/packages/ac/a7/453d693acdcd34a28a2d3c4a958ef60661f4ae43c0b425d02cd93767e5df/'
-        'b3_prosaic_runtime-0.9.25-py3-none-any.whl#sha256=aff0106e1fc0c3f81e6435555609050a94051e029185ecba3d6ea8fa2f789004'],
+        'https://files.pythonhosted.org/packages/58/1f/7fb66ca33ba6969e86876bbdfba31fa05476803f9d0c49b4c6218e44e7f4/'
+        'b3_prosaic_runtime-0.9.32-py3-none-any.whl#sha256=ac77281b9b69c1eb02cba316bc36bbfaee39395d2a00542b057256e5523af084'],
         check=True)
     write_branch_receipt(wheels,Path('.ci-upstream/artifacts/branch-build.json'),expected)
 

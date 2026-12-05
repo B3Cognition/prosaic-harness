@@ -692,9 +692,13 @@ def verify_receipt(document):
         raise StoreCorrupt('invalid conversation receipt') from None
 
 
-def match_receipt(state, receipt):
+def match_receipt(state, receipt, *, options=None):
+    """``options`` are the binding's RecoveryOptions; a controller passes them, a store has none to pass."""
     value=verify_receipt(receipt)
     try:
+        if options is not None and 'guardedRecoveryV1' in value:
+            validate_recovery(value['guardedRecoveryV1'], value.get('rules'),
+                              provider_attempts=value['evidence']['providerAttempts'], options=options)
         attempt=state['attempts'][value['invocationId']]
         if state['version']!=value['version']: raise ValueError('receipt version')
         for key in ('sessionId','scope','bindingIdentity'):
@@ -774,10 +778,10 @@ def make_receipt(document, invocation_id, result,*,tool_events=(),events_truncat
     return match_receipt(state,packet)
 
 
-def adopt_receipt(document, receipt, *, finalize=True):
+def adopt_receipt(document, receipt, *, finalize=True, options=None):
     state=verify_session(document)
     before_bytes,before_nodes=len(encode(state)),node_count(state)
-    value=match_receipt(state,receipt)
+    value=match_receipt(state,receipt,options=options)
     attempt=state['attempts'][value['invocationId']]
     if attempt['receiptAdopted']:
         if attempt['receiptIdentity']!=value['sha256']: raise StoreCorrupt('conflicting adopted receipt')

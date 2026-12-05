@@ -70,7 +70,7 @@ class VerifiedToolReceipt:
         attempt=state['attempts'].get(invocation_id)
         if attempt is None or not attempt['receiptAdopted'] or attempt['receiptIdentity']!=packet['sha256']:
             raise ValueError('receipt is not adopted')
-        match_receipt(state,packet)
+        match_receipt(state,packet,options=bindings.recovery)
         if packet.get('toolContractV1') is None: raise ValueError('no tool contract for this phase')
         proofs=[]
         if state['version']==6:

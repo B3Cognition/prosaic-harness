@@ -19,7 +19,7 @@ from .schema_validation import admit_schema
 from .session_codec import encode, owned, digest, reference
 from .validation import Validator
 from .conversation_rules import registrations, descriptors, receipt_bound, source_options
-from .guarded_recovery import RecoveryOptions
+from .guarded_recovery import RecoveryOptions, check_budgeted_retries
 
 _ADMITTED = object()
 
@@ -283,10 +283,12 @@ class ConversationBindings:
                  interpretation_policy=None, interpretation_schema=None, workflows=None,
                  context_policy=None, interpretation_context_policy=None, token_counters=None,
                  guards=(), rule_project=None, rule_project_identity=None,context_packs=None,tool_contracts=None,sub_agents=None,
-                 rule_retries=1, correct_malformed_tool_calls=False):
+                 rule_retries=1, correct_malformed_tool_calls=False,
+                 provider_retries=0, close_at_round_limit=False):
         try:
             reference(version)
-            recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls)
+            recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
+            check_budgeted_retries(recovery, runtime_cap=getattr(run_policy, 'max_reported_tokens', None) is not None)
             from .tool_contracts import ToolContracts, conversation_material
             if tool_contracts is not None:
                 if type(tool_contracts) is not ToolContracts: raise ConversationError('bindingMismatch')
@@ -524,6 +526,10 @@ class ConversationBindings:
     @property
     def token_counters(self):
         return self._token_counters
+    @property
+    def recovery(self):
+        """The bound recovery options; receipts read back under this binding must stay within them."""
+        return self._recovery
     def readmit(self):
         if 'conversation_turn_v1' not in ProsaicRuntime.capabilities:
             raise ConversationError('capabilityMissing')

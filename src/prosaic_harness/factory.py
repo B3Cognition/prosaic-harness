@@ -25,7 +25,7 @@ from .graph_admission import validate_resolved_workflow
 from .schema_validation import admit_schema
 from .validation import Validator
 from .conversation_rules import requires_rule_support
-from .guarded_recovery import RecoveryOptions
+from .guarded_recovery import RecoveryOptions, check_budgeted_retries
 from .workflow import Workflow, digest, runtime_identity
 
 
@@ -192,7 +192,8 @@ class WorkflowBindings:
                  operation_namespace=None, tool_journal=None, runtime_adapter=None,
                  guards=(), rule_project=None, rule_project_identity=None,
                  context_packs=None,feedback_catalog=None,repeatable_validators=None,tool_contracts=None,sub_agents=None,
-                 rule_retries=1, correct_malformed_tool_calls=False):
+                 rule_retries=1, correct_malformed_tool_calls=False,
+                 provider_retries=0, close_at_round_limit=False):
         from .context_packs.bindings import ContextPackBindings,admit_options
         from .tool_contracts import ToolContracts
         if tool_contracts is not None and type(tool_contracts) is not ToolContracts: _fail('binding_mismatch')
@@ -206,7 +207,8 @@ class WorkflowBindings:
         if context_packs is not None and type(context_packs) is not ContextPackBindings: _fail('binding_mismatch')
         self._context_packs=context_packs.frozen_copy() if context_packs is not None else None
         self._feedback_catalog,self._repeatable_validators=admit_options(feedback_catalog,repeatable_validators)
-        recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls)
+        recovery = RecoveryOptions(rule_retries, correct_malformed_tool_calls, provider_retries, close_at_round_limit)
+        check_budgeted_retries(recovery, runtime_cap=True)  # Native steps always carry a reported-token budget.
         self._rule_bindings = RuleBindings.create(guards, rule_project, rule_project_identity, recovery=recovery)
         self._config_json = _encode(_config_payload(config, native=True))
         if runtime_adapter is not None:
